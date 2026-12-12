@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import { resolvePdfDestination } from './pdf-destination'
 import { Effect } from 'effect'
 import type { ReaderOutlineItem } from '../../ReaderOutline'
@@ -11,9 +12,7 @@ export function mapPdfOutline(
     items ?? [],
     (item, index) =>
       Effect.gen(function* () {
-        const target = yield* Effect.tryPromise(() =>
-          resolvePdfDestination(document, item.dest),
-        ).pipe(
+        const target = yield* browserEffect(() => resolvePdfDestination(document, item.dest)).pipe(
           Effect.map((index) => index ?? 0),
           Effect.catch(() => Effect.succeed(0)),
         )

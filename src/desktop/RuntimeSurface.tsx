@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import { acquireWindowBreadcrumbs } from '@/features/explorer/breadcrumb-floating-store'
 import { Effect, Exit, Scope } from 'effect'
 import { makeMount, view } from 'effectweb'
@@ -83,7 +84,7 @@ export function createAppSurfaceRuntime(document: Document) {
             Effect.sync(() => copyStyles(document, target.document, signal)),
             (styles) => Effect.sync(() => styles.dispose()),
           )
-          yield* Effect.tryPromise(() => styles.ready)
+          yield* browserEffect(() => styles.ready)
           for (const acquire of [
             acquireWindowDialogs,
             acquireWindowHistory,

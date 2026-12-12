@@ -81,7 +81,10 @@ export function imageEditorController(
     !discarded && owner.read().cursor > 0 && currentEdit() !== owner.read().exportedEdit
   const persistDraft = async () => {
     const edit = currentEdit()
-    if (!sourceBlob || !edit) return draftWriter.flush()
+    if (!sourceBlob || !edit) {
+      await draftWriter.flush()
+      return
+    }
     try {
       await draftWriter.write(
         !discarded && (dirty() || downloadedEdit === edit) ? JSON.stringify(edit) : null,

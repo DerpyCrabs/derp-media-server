@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import { createCodeSearchPanel } from './CodeSearchPanel'
 import { Checkbox } from '@/lib/ui/checkbox'
 import { Button } from '@/lib/ui/button'
@@ -269,7 +270,7 @@ const bindEditor = (parent: HTMLDivElement, model: () => EditorModel) => {
     if (large || id === 'plain') return
     owner.run(
       'language',
-      Effect.tryPromise(() => loadCodeLanguage(id, state.props.path)).pipe(
+      browserEffect(() => loadCodeLanguage(id, state.props.path)).pipe(
         Effect.tap((extension) =>
           Effect.sync(() => editor.dispatch({ effects: language.reconfigure(extension) })),
         ),

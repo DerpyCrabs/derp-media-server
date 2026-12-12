@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import { Button } from '@/lib/ui/button'
 import X from '@effectweb/lucide/icons/x'
 import { modalScroll } from './modal-scroll'
@@ -48,7 +49,7 @@ const Placeholder = view<{ props: ViewerPaneProps; failed?: boolean }>(({ props,
 const Content = lazyView(
   () =>
     Effect.map(
-      Effect.tryPromise(() => import('./ViewerPane')),
+      browserEffect(() => import('./ViewerPane')),
       (module) => module.ViewerPane,
     ),
   {

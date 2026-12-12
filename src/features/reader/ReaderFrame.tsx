@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import { viewWindow } from '@/lib/browser/view-window'
 import type { ControllerHost } from 'effectweb'
 import { Disclosure } from '@/lib/ui/disclosure'
@@ -133,7 +134,7 @@ function frameController(props: Props, host: ControllerHost = { document: global
       if (root) activeReaderRoot = root
     },
     fullscreen: () =>
-      Effect.tryPromise(async () => {
+      browserEffect(async () => {
         if (!root) return
         if (document.fullscreenElement === root) await document.exitFullscreen()
         else {

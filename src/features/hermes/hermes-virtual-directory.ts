@@ -313,7 +313,10 @@ export function createHermesVirtualDirectory(options: HermesVirtualDirectoryOpti
     file: FileItem,
     actions: { rename: (file: FileItem) => void; remove: (file: FileItem) => void },
   ) {
-    if (action === 'rename') return actions.rename(file)
+    if (action === 'rename') {
+      actions.rename(file)
+      return
+    }
     const entry = options.entry(file)
     if (action === 'copyId') {
       if (entry?.id)

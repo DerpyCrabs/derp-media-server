@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import { Effect } from 'effect'
 import { view } from 'effectweb'
 import { lazyView } from 'effectweb/advanced'
@@ -6,7 +7,7 @@ import type { MarkdownDocumentProps } from './types'
 export const LazyMarkdownDocument = lazyView(
   () =>
     Effect.map(
-      Effect.tryPromise(() => import('./MarkdownDocument')),
+      browserEffect(() => import('./MarkdownDocument')),
       (module) => module.default,
     ),
   {

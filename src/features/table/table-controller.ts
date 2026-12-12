@@ -143,6 +143,10 @@ export function tableController(props: TableDocumentProps) {
       const m = owner.read()
       if (!m.selection) return
       const content = m.selection.baseline
+      if (content === m.selection.output) {
+        owner.patch({ selection: null })
+        return
+      }
       owner.patch({ selection: null, props: { ...m.props, content } })
       m.props.onChange(content)
       refresh()

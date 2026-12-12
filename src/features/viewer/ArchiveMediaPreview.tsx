@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import { Effect } from 'effect'
 import { controllerView, domBinding, modelOwner, ownerController, view } from 'effectweb'
 import Play from '@effectweb/lucide/icons/play'
@@ -77,7 +78,7 @@ export const ArchiveMediaPreview = controllerView(
           else
             owner.run(
               'play',
-              Effect.tryPromise(() => element.play()).pipe(
+              browserEffect(() => element.play()).pipe(
                 Effect.catch(() => Effect.sync(() => owner.read().props.onError())),
               ),
               'drop',

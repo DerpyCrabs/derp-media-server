@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import { Input } from '@/lib/ui/input'
 import { Button } from '@/lib/ui/button'
 import { Effect, Exit } from 'effect'
@@ -52,7 +53,7 @@ const loadPdf = (
       }).pipe(Effect.flatMap((items) => mapPdfOutline(pdf, items)))
       const textCache = new Map<number, string>()
       const pageText = (index: number) =>
-        Effect.tryPromise(async () => {
+        browserEffect(async () => {
           const cached = textCache.get(index)
           if (cached !== undefined) return cached
           const page = await pdf.getPage(index + 1)

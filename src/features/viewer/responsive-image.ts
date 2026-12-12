@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import type { BrowserWindow } from '@/lib/browser/view-window'
 import { beginNativeOperation, finishNativeOperation } from '@/desktop/native-trace'
 import { Schema } from 'effect'
@@ -98,7 +99,7 @@ export function createResponsiveImage(initial: Options, window: BrowserWindow) {
         Effect.forEach(
           paths.slice(0, 2),
           (path) =>
-            Effect.tryPromise((signal) =>
+            browserEffect((signal) =>
               fetch(buildImageUrl(path, { ...maximum, priority: 'next' }), {
                 credentials: 'include',
                 signal,
@@ -182,7 +183,7 @@ export function createResponsiveImage(initial: Options, window: BrowserWindow) {
           if (!loaded) image.src = ''
         })
       }).pipe(
-        Effect.tap((image) => Effect.tryPromise(() => image.decode()).pipe(Effect.ignore)),
+        Effect.tap((image) => browserEffect(() => image.decode()).pipe(Effect.ignore)),
         Effect.tap((image) =>
           Effect.sync(() => {
             owner.cancel(spinnerSlot)

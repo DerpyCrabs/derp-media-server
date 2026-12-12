@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import { NativeOpenButton } from '@/desktop/NativeOpen'
 import { Slider } from '@/lib/ui/slider'
 import { BrowserDownload } from '@/lib/ui/browser-download'
@@ -144,7 +145,7 @@ function controlsController(props: Props) {
         Effect.gen(function* () {
           if (file.size > MAX_SUBTITLE_BYTES)
             return yield* Effect.fail(new Error('Subtitle files must be smaller than 4 MiB.'))
-          const bytes = yield* Effect.tryPromise(() => file.arrayBuffer())
+          const bytes = yield* browserEffect(() => file.arrayBuffer())
           const cues = yield* Effect.try({
             try: () => decodeSubtitleFile(new Uint8Array(bytes), file.name),
             catch: (error) => error,

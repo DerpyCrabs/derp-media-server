@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import ChevronLeft from '@effectweb/lucide/icons/chevron-left'
 import ChevronRight from '@effectweb/lucide/icons/chevron-right'
 import { Input } from '@/lib/ui/input'
@@ -29,7 +30,7 @@ function controller(props: Props) {
     owner.patch({ page: null, index: next, input: String(next + 1), error: '' })
     owner.run(
       'page',
-      Effect.tryPromise(() => document.getPage(next + 1)).pipe(
+      browserEffect(() => document.getPage(next + 1)).pipe(
         Effect.tap((page) =>
           Effect.sync(() => {
             const viewport = page.getViewport({ scale: 1 })
@@ -55,14 +56,14 @@ function controller(props: Props) {
   owner.run(
     'load',
     Effect.gen(function* () {
-      const data = yield* Effect.tryPromise(() => props.blob.arrayBuffer())
+      const data = yield* browserEffect(() => props.blob.arrayBuffer())
       const task = pdfjs.getDocument({ data })
       owner.own({
         dispose: () => {
           void task.destroy().catch(() => {})
         },
       })
-      const document = yield* Effect.tryPromise(() => task.promise)
+      const document = yield* browserEffect(() => task.promise)
       owner.patch({ document, count: document.numPages })
       navigate(0)
     }).pipe(

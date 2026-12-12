@@ -7,26 +7,35 @@ import { Input, Textarea } from '@/lib/ui/input'
 import { Button } from '@/lib/ui/button'
 import { Select } from '@/lib/ui/select'
 import { controllerView, domBinding, list, view } from 'effectweb'
-import { columnName, type DelimiterChoice } from './delimited-text'
+import { memoProjection } from 'effectweb/advanced'
+import { columnName, type DelimitedData, type DelimiterChoice } from './delimited-text'
 import { tableController } from './table-controller'
 import { tableViewport } from './table-viewport'
+const visibleRowIds = memoProjection((order: readonly number[], first: number, count: number) =>
+  order.slice(first, first + count),
+)
+const visibleColumnIds = memoProjection((data: DelimitedData, first: number, count: number) =>
+  Array.from({ length: Math.max(0, Math.min(count, data.columns - first)) }, (_, i) => i + first),
+)
+
 export default controllerView(
   { controller: tableController },
   view((model) => {
     const { actions, data } = model
     const firstRow = Math.max(0, Math.floor(model.top / 32) - 4)
-    const visibleRows = model.order.slice(firstRow, firstRow + Math.ceil(model.height / 32) + 10)
+    const visibleRows = visibleRowIds(model.order, firstRow, Math.ceil(model.height / 32) + 10)
     const firstColumn = Math.max(0, Math.floor(Math.max(0, model.left - 48) / 180) - 1)
-    const columns = Array.from(
-      {
-        length: Math.max(
-          0,
-          Math.min(data?.columns ?? 0, firstColumn + Math.ceil(model.width / 180) + 3) -
-            firstColumn,
-        ),
-      },
-      (_, i) => i + firstColumn,
-    )
+    const columns = data
+      ? visibleColumnIds(data, firstColumn, Math.ceil(model.width / 180) + 3)
+      : []
+    const active =
+      model.active &&
+      visibleRows.includes(model.active.row) &&
+      columns.includes(model.active.column)
+        ? model.active
+        : null
+    const tabRow = active?.row ?? visibleRows[0]
+    const tabColumn = active?.column ?? columns[0]
     const selected = model.selection
     const span =
       1 +
@@ -227,56 +236,49 @@ export default controllerView(
               {list(
                 visibleRows,
                 (row) => row,
-                (row) => (
-                  <tr class='h-8' aria-rowindex={model.order.indexOf(row) + 2}>
-                    <th
-                      scope='row'
-                      class='sticky left-0 z-10 h-8 w-12 border-b border-r border-border bg-muted text-xs font-normal text-muted-foreground'
-                    >
-                      {row + 1}
-                    </th>
-                    {firstColumn > 0 ? (
-                      <td aria-hidden='true' style={{ width: `${firstColumn * 180}px` }} />
-                    ) : null}
-                    {list(
-                      columns,
-                      (column) => column,
-                      (column) => (
-                        <td
-                          class='h-8 w-[180px] border-b border-r border-border p-0'
-                          aria-colindex={column + 2}
-                        >
-                          <Button
-                            variant='ghost'
-                            class='block h-[31px] w-full truncate px-2 justify-start text-left hover:bg-accent aria-pressed:bg-accent'
-                            aria-label={`Cell ${columnName(column)}${row + 1}`}
-                            data-table-row={row}
-                            data-table-column={column}
-                            tabIndex={
-                              (
-                                model.active &&
-                                visibleRows.includes(model.active.row) &&
-                                columns.includes(model.active.column)
-                                  ? model.active.row === row && model.active.column === column
-                                  : row === model.order[0] && column === 0
-                              )
-                                ? 0
-                                : -1
-                            }
-                            aria-pressed={selected?.row === row && selected.column === column}
-                            title={data?.rows[row]?.cells[column]?.value ?? ''}
-                            onClick={() => actions.select(row, column)}
+                (row, index) => {
+                  const focusColumn = row === tabRow ? tabColumn : undefined
+                  return (
+                    <tr class='h-8' aria-rowindex={firstRow + index + 2}>
+                      <th
+                        scope='row'
+                        class='sticky left-0 z-10 h-8 w-12 border-b border-r border-border bg-muted text-xs font-normal text-muted-foreground'
+                      >
+                        {row + 1}
+                      </th>
+                      {firstColumn > 0 ? (
+                        <td aria-hidden='true' style={{ width: `${firstColumn * 180}px` }} />
+                      ) : null}
+                      {list(
+                        columns,
+                        (column) => column,
+                        (column) => (
+                          <td
+                            class='h-8 w-[180px] border-b border-r border-border p-0'
+                            aria-colindex={column + 2}
                           >
-                            {data?.rows[row]?.cells[column]?.value ?? ''}
-                          </Button>
-                        </td>
-                      ),
-                    )}
-                    {(data?.columns ?? 0) > firstColumn + columns.length ? (
-                      <td aria-hidden='true' />
-                    ) : null}
-                  </tr>
-                ),
+                            <Button
+                              variant='ghost'
+                              class='block h-[31px] w-full truncate px-2 justify-start text-left hover:bg-accent aria-pressed:bg-accent'
+                              aria-label={`Cell ${columnName(column)}${row + 1}`}
+                              data-table-row={row}
+                              data-table-column={column}
+                              tabIndex={column === focusColumn ? 0 : -1}
+                              aria-pressed={selected?.row === row && selected.column === column}
+                              title={data?.rows[row]?.cells[column]?.value ?? ''}
+                              onClick={() => actions.select(row, column)}
+                            >
+                              {data?.rows[row]?.cells[column]?.value ?? ''}
+                            </Button>
+                          </td>
+                        ),
+                      )}
+                      {(data?.columns ?? 0) > firstColumn + columns.length ? (
+                        <td aria-hidden='true' />
+                      ) : null}
+                    </tr>
+                  )
+                },
               )}
               {model.order.length > firstRow + visibleRows.length ? (
                 <tr

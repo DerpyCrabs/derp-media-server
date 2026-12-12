@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import { Effect, Schema } from 'effect'
 import { available, modelOwner } from 'effectweb'
 import { query, observeQuery } from '@effectweb/query'
@@ -28,19 +29,13 @@ const nativeSchema = Schema.Struct({
   jobs: Schema.Array(jobSchema),
   managedIds: Schema.Array(Schema.String),
 })
-const nativeEffect = <A>(run: () => Promise<A>) =>
-  Effect.tryPromise({
-    try: run,
-    catch: (error) => (error instanceof Error ? error : new Error(String(error))),
-  })
 const definition = query({
   name: 'file-operations',
-  load: (enabled: true) => {
-    void enabled
+  load: (_enabled: true) => {
     return apiSchemaEffect(Schema.Array(jobSchema), '/api/file-jobs').pipe(
       Effect.flatMap((jobs) =>
         window.derpDesktop?.nativeJobs
-          ? nativeEffect(() => window.derpDesktop!.nativeJobs!()).pipe(
+          ? browserEffect(() => window.derpDesktop!.nativeJobs!()).pipe(
               Effect.flatMap(Schema.decodeUnknownEffect(nativeSchema)),
               Effect.map((native) => [
                 ...jobs.filter((job) => !native.managedIds.includes(job.id)),
@@ -152,7 +147,7 @@ export const fileJobs = {
     owner.patch({ resolving: id, error: '' })
     command(
       id.startsWith('native-') && window.derpDesktop?.cancelNativeJob
-        ? nativeEffect(() => window.derpDesktop!.cancelNativeJob!(id))
+        ? browserEffect(() => window.derpDesktop!.cancelNativeJob!(id))
         : postEffect(`/api/file-jobs/${id}/cancel`, {}),
     )
   },
@@ -160,7 +155,7 @@ export const fileJobs = {
     owner.patch({ resolving: id, error: '' })
     command(
       id.startsWith('native-') && window.derpDesktop?.decideNativeJob
-        ? nativeEffect(() => window.derpDesktop!.decideNativeJob!(id, choice, all))
+        ? browserEffect(() => window.derpDesktop!.decideNativeJob!(id, choice, all))
         : postEffect(`/api/file-jobs/${id}/conflict`, { choice, all }),
     )
   },

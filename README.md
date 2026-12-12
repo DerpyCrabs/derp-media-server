@@ -16,7 +16,7 @@ Self-hosted media library with a **Effect + EffectWeb** + Vite web UI and a **Ru
 
 **Needs:** [Rust](https://www.rust-lang.org/tools/install) and [Bun](https://bun.sh). **Optional:** FFmpeg and ffprobe for video thumbnails, track selection, subtitles, compatibility playback, audio-only video playback and tests.
 
-The frontend uses published EffectWeb packages pinned together to `0.16.0`, with Effect `4.1.0`. A local EffectWeb checkout is not required.
+The frontend uses published EffectWeb packages pinned together to `0.17.0`, with Effect `4.2.1`. A local EffectWeb checkout is not required.
 
 ```bash
 bun install
@@ -362,7 +362,7 @@ Listens on `0.0.0.0` by default.
 Lint inherits the EffectWeb compiler preset and Effect TSGO correctness and antipattern
 presets. Warnings fail the check, including unused lint suppressions. The `prepare`
 script patches Oxlint with `@effect/tsgo`; keep its supported Oxlint and
-`oxlint-tsgolint` versions aligned when updating dependencies.
+`tsrs` versions aligned when updating dependencies.
 
 The config permits `unknown` and untagged `Error` at library/UI boundaries, and
 zero-argument Effect factories. Prefer tagged errors when callers need to distinguish

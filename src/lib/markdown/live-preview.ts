@@ -273,7 +273,7 @@ function buildDecorations(
     syntaxTree(state).iterate({
       from: visible.from,
       to: visible.to,
-      enter(ref: SyntaxNodeRef): boolean | void {
+      enter(ref: SyntaxNodeRef): boolean {
         const node = ref.node
         const active = view.hasFocus && syntaxNodeIsActive(state, node)
 
@@ -341,7 +341,7 @@ function buildDecorations(
 
         if (node.name === 'Link' || node.name === 'Autolink' || node.name === 'URL') {
           const link = extractMarkdownLink(node, state.doc, resolveReference)
-          if (!link) return
+          if (!link) return true
           const attributes = markdownLinkAttributes(link, mode === 'read')
           mark(
             link.labelFrom,
@@ -558,6 +558,7 @@ function buildDecorations(
         if (node.name === 'HTMLTag' || node.name === 'HTMLBlock') {
           mark(node.from, node.to, 'cm-md-inert-html')
         }
+        return true
       },
     })
   }

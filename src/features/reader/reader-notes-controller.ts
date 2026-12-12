@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import { Effect, Schema } from 'effect'
 import { available, modelOwner } from 'effectweb'
 import { observeQuery } from '@effectweb/query'
@@ -88,7 +89,7 @@ export function createReaderNotes(options: ReaderNotesOptions) {
   observer.select(options.path)
   owner.run(
     'recovery',
-    Effect.tryPromise(() => findDocumentDrafts(options.path, 'reader-note')).pipe(
+    browserEffect(() => findDocumentDrafts(options.path, 'reader-note')).pipe(
       Effect.tap((drafts) =>
         Effect.sync(() =>
           owner.patch({ drafts: drafts.filter((draft) => !!recoveredForm(draft)) }),
@@ -111,7 +112,7 @@ export function createReaderNotes(options: ReaderNotesOptions) {
     })
     owner.run(
       'clear-draft',
-      Effect.tryPromise(async () => {
+      browserEffect(async () => {
         await writer.write(null, '')
         if (previous) await removeDocumentDraft(previous)
       }).pipe(Effect.ignore),

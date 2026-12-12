@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import { Button } from '@/lib/ui/button'
 import { Effect } from 'effect'
 import { view } from 'effectweb'
@@ -33,7 +34,7 @@ const Placeholder = view<{ props: ImageEditorProps; failed?: boolean }>(({ props
 export const LazyImageEditor = lazyView(
   () =>
     Effect.map(
-      Effect.tryPromise(() => import('./ImageEditor')),
+      browserEffect(() => import('./ImageEditor')),
       (module) => module.default,
     ),
   {

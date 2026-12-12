@@ -86,6 +86,29 @@ test('TSV cells support undo, redo and cancellation without coercing values', as
   await page.getByRole('button', { name: 'Cell B2', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Cell value' })).toHaveAttribute('readonly', '')
 })
+test('a virtual table keeps a keyboard entry cell after scrolling in both directions', async ({
+  page,
+  request,
+}) => {
+  const source = Array.from({ length: 200 }, (_, row) =>
+    Array.from({ length: 24 }, (_, column) => `${row}:${column}`).join(','),
+  ).join('\n')
+  await openTable(page, request, source)
+  const viewport = page.getByLabel('Table records')
+  const target = viewport.locator('button[data-table-row][tabindex="0"]')
+  await expect(target).toHaveText('1:0')
+  await target.focus()
+  await viewport.evaluate((el) => el.scrollTo(1800, 3200))
+  await expect(viewport.locator('[data-table-row="1"]')).toHaveCount(0)
+  await expect(target).toHaveCount(1)
+  await target.focus()
+  await expect(target).toBeFocused()
+  const column = Number(await target.getAttribute('data-table-column'))
+  await page.keyboard.press('ArrowRight')
+  await expect(target).toHaveAttribute('data-table-column', String(column + 1))
+  await expect(target).toBeFocused()
+})
+
 test('large tables virtualize rows and columns, preserve edits in browser recovery, and fit a narrow screen', async ({
   page,
   request,

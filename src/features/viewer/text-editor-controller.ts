@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import { viewWindow } from '@/lib/browser/view-window'
 import type { ControllerHost } from 'effectweb'
 import { Effect, Exit, Schema } from 'effect'
@@ -138,7 +139,7 @@ export function textController(
     if (draft)
       owner.run(
         'clear-recovered-draft',
-        Effect.tryPromise(() => removeTextDraft(draft)),
+        browserEffect(() => removeTextDraft(draft)),
         'queue',
       )
   }
@@ -200,7 +201,7 @@ export function textController(
             tableView: true,
             draftCandidates: [],
           })
-          yield* Effect.tryPromise(persistDraft)
+          yield* browserEffect(persistDraft)
         }),
         'drop',
       ),
@@ -217,7 +218,7 @@ export function textController(
             }))
           )
             return
-          yield* Effect.tryPromise(() => removeTextDraft(draft))
+          yield* browserEffect(() => removeTextDraft(draft))
           owner.patch({
             draftCandidates: owner.read().draftCandidates.filter((item) => item.id !== draft.id),
           })
@@ -244,7 +245,7 @@ export function textController(
             saveAsOpen: false,
             recovered: false,
           })
-          yield* Effect.tryPromise(persistDraft)
+          yield* browserEffect(persistDraft)
           clearRecoveredDraft()
           queryCache.invalidateGroup(groups.files)
           const onNavigate = owner.read().props.onNavigate
@@ -278,7 +279,7 @@ export function textController(
       owner.patch({ edit, draftBackedUp: false })
       owner.run(
         'draft-backup',
-        Effect.sleep(200).pipe(Effect.andThen(Effect.tryPromise(persistDraft))),
+        Effect.sleep(200).pipe(Effect.andThen(browserEffect(persistDraft))),
         'replace',
       )
       schedule()
@@ -326,7 +327,7 @@ export function textController(
     copy: () =>
       owner.run(
         copySlot,
-        Effect.tryPromise(() => navigator.clipboard.writeText(owner.read().edit)).pipe(
+        browserEffect(() => navigator.clipboard.writeText(owner.read().edit)).pipe(
           Effect.tap(() => Effect.sync(() => owner.patch({ copied: true }))),
           Effect.andThen(Effect.sleep(2000)),
           Effect.tap(() => Effect.sync(() => owner.patch({ copied: false }))),
@@ -400,7 +401,7 @@ export function textController(
         recovered: false,
         reviewed: false,
       })
-      yield* Effect.tryPromise(persistDraft)
+      yield* browserEffect(persistDraft)
       clearRecoveredDraft()
       queryCache.setQueryData(textContentQuery, current.props.viewingPath, saved)
       queryCache.invalidateQuery(textContentQuery, current.props.viewingPath)
@@ -486,7 +487,7 @@ export function textController(
   content.select(props.viewingPath)
   owner.run(
     'find-drafts',
-    Effect.tryPromise(() => findTextDrafts(props.viewingPath)).pipe(
+    browserEffect(() => findTextDrafts(props.viewingPath)).pipe(
       Effect.tap((draftCandidates) => Effect.sync(() => owner.patch({ draftCandidates }))),
       Effect.catch(() =>
         Effect.sync(() =>
@@ -522,7 +523,7 @@ export function textController(
                 new Error('The document changed while saving. Review it before closing.'),
               )
           }
-          yield* Effect.tryPromise(persistDraft)
+          yield* browserEffect(persistDraft)
         } finally {
           closing = false
           schedule()
@@ -566,7 +567,7 @@ export function textController(
             }),
           ),
           Effect.ensuring(
-            Effect.tryPromise(persistDraft).pipe(Effect.andThen(owner.close()), Effect.orDie),
+            browserEffect(persistDraft).pipe(Effect.andThen(owner.close()), Effect.orDie),
           ),
         ),
       dispose: owner.dispose,

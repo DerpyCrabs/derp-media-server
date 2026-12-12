@@ -112,8 +112,7 @@ function modelReply(request: ProviderRequest) {
 export const test = base.extend<{ library: Library; aiEnabled: boolean; aiPaused: boolean }>({
   aiEnabled: [true, { option: true }],
   aiPaused: [true, { option: true }],
-  page: async ({ context, library }, use) => {
-    void library
+  page: async ({ context, library: _library }, use) => {
     const page = await context.newPage()
     try {
       await use(page)

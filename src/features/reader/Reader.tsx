@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import { domMount, view } from 'effectweb'
 import { Effect } from 'effect'
 import { lazyView } from 'effectweb/advanced'
@@ -8,7 +9,7 @@ const pending = view<ReaderContentProps>(() => <div class='absolute inset-0 bg-n
 const PdfReader = lazyView(
   () =>
     Effect.map(
-      Effect.tryPromise(() => import('./contentTypes/pdf/PdfReader')),
+      browserEffect(() => import('./contentTypes/pdf/PdfReader')),
       (module) => module.default,
     ),
   { pending },
@@ -16,7 +17,7 @@ const PdfReader = lazyView(
 const DirectoryReader = lazyView(
   () =>
     Effect.map(
-      Effect.tryPromise(() => import('./contentTypes/directory/DirectoryReader')),
+      browserEffect(() => import('./contentTypes/directory/DirectoryReader')),
       (module) => module.default,
     ),
   { pending },
@@ -24,7 +25,7 @@ const DirectoryReader = lazyView(
 const BookReader = lazyView(
   () =>
     Effect.map(
-      Effect.tryPromise(() => import('./contentTypes/book/BookReader')),
+      browserEffect(() => import('./contentTypes/book/BookReader')),
       (module) => module.default,
     ),
   { pending },

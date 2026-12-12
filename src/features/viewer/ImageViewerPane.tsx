@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import type { ControllerHost } from 'effectweb'
 import { viewWindow } from '@/lib/browser/view-window'
 import { NativeOpenButton } from '@/desktop/NativeOpen'
@@ -89,7 +90,7 @@ function imageController(props: ImageViewerPaneProps, host: ControllerHost) {
       void blob.catch(() => {})
       owner.run(
         'copy',
-        Effect.tryPromise(() => copied).pipe(
+        browserEffect(() => copied).pipe(
           Effect.tap(() => Effect.sync(() => owner.patch({ outputMessage: 'Image copied.' }))),
           Effect.catch(() =>
             Effect.sync(() =>

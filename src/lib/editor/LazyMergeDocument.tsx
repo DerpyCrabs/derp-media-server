@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import { Effect } from 'effect'
 import { view } from 'effectweb'
 import { lazyView } from 'effectweb/advanced'
@@ -5,7 +6,7 @@ import type { MergeDocumentProps } from './MergeDocument'
 export const LazyMergeDocument = lazyView(
   () =>
     Effect.map(
-      Effect.tryPromise(() => import('./MergeDocument')),
+      browserEffect(() => import('./MergeDocument')),
       (module) => module.default,
     ),
   {

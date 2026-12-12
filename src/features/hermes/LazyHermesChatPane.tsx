@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import { Effect } from 'effect'
 import { view } from 'effectweb'
 import { lazyView } from 'effectweb/advanced'
@@ -6,7 +7,7 @@ import type { HermesChatPaneProps } from './HermesChatPane'
 export const HermesChatPane = lazyView(
   () =>
     Effect.map(
-      Effect.tryPromise(() => import('./HermesChatPane')),
+      browserEffect(() => import('./HermesChatPane')),
       (module) => module.HermesChatPane,
     ),
   {

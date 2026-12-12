@@ -342,7 +342,10 @@ export function createDesktopController(props: { session: WorkspaceSession }) {
   }
   const editableOpenBrowser = () => ifEditable(() => openBrowser())
   const editableFocusWindow = (id: string) => {
-    if (workspaceRegistry.state.editable()) return focusWindow(id)
+    if (workspaceRegistry.state.editable()) {
+      focusWindow(id)
+      return
+    }
     if (!workspaceRegistry.document.value()?.windows.some((window) => window.id === id)) return
     owner.patch({
       previewFocus: { workspaceId: workspaceId(), windowId: id, ...previewViewport() },
@@ -360,7 +363,10 @@ export function createDesktopController(props: { session: WorkspaceSession }) {
     ifEditable(() => openGlobalSearchResult(result))
   const editableToggleFullscreen = (id: string) => ifEditable(() => snap.toggleFullscreenWindow(id))
   const editableActivateTab = (groupId: string, tabId: string) => {
-    if (workspaceRegistry.state.editable()) return activateTab(groupId, tabId)
+    if (workspaceRegistry.state.editable()) {
+      activateTab(groupId, tabId)
+      return
+    }
     if (
       workspace()?.windows.some(
         (window) => window.id === tabId && groupIdForWindow(window) === groupId,

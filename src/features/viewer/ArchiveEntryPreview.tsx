@@ -1,3 +1,4 @@
+import { browserEffect } from '@/lib/browser/effect'
 import { BrowserDownload } from '@/lib/ui/browser-download'
 import ArrowLeft from '@effectweb/lucide/icons/arrow-left'
 import ChevronLeft from '@effectweb/lucide/icons/chevron-left'
@@ -21,7 +22,7 @@ import {
 const PdfPreview = lazyView(
   () =>
     Effect.map(
-      Effect.tryPromise(() => import('./ArchivePdfPreview')),
+      browserEffect(() => import('./ArchivePdfPreview')),
       (module) => module.default,
     ),
   {
@@ -66,7 +67,7 @@ function controller(props: Props) {
       let kind: ArchivePreviewKind = archivePreviewKind(props.entry)
       let text = ''
       if (kind === 'text') {
-        const result = yield* Effect.tryPromise(() => previewText(blob))
+        const result = yield* browserEffect(() => previewText(blob))
         if (result === undefined) kind = 'binary'
         else text = result
       }
