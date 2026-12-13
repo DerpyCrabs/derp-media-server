@@ -630,6 +630,9 @@ test('keeps the Hermes project dialog compact inside its browser window', async 
   const browser = dialog.locator(
     'xpath=ancestor::div[contains(@class,"workspace-window-content")][1]',
   )
+  await dialog.evaluate(async (element) => {
+    await Promise.all(element.getAnimations().map((animation) => animation.finished))
+  })
   const browserBox = (await browser.boundingBox())!
   const dialogBox = (await dialog.boundingBox())!
   expect(dialogBox.height).toBeLessThan(400)

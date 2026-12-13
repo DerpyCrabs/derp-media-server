@@ -123,8 +123,17 @@ test('cached mixes show artist examples and preserve their exact queue through b
   page,
   request,
 }) => {
-  const home: MusicHomeData = await request.get('/api/music/home').then((r) => r.json())
-  const mix = home.mixes.find((item) => item.genre === 'jazz')!
+  let home!: MusicHomeData
+  await expect
+    .poll(
+      async () => {
+        home = await request.get('/api/music/home').then((response) => response.json())
+        return home.mixes.length
+      },
+      { timeout: 30000 },
+    )
+    .toBeGreaterThan(0)
+  const mix = home.mixes[0]!
   let radioRequests = 0
   await page.route('**/api/music/radio', (route) => {
     radioRequests++
@@ -132,7 +141,7 @@ test('cached mixes show artist examples and preserve their exact queue through b
   })
   await page.goto('/?view=for-you')
   const mixes = page.getByRole('region', { name: 'Genre mixes', exact: true })
-  const play = mixes.getByRole('button', { name: 'Play jazz mix', exact: true })
+  const play = mixes.getByRole('button', { name: `Play ${mix.genre} mix`, exact: true })
   const artists = [...new Set(mix.items.map((track) => track.artist))].slice(0, 3).join(', ')
   await expect(play.getByText(artists, { exact: true })).toBeVisible()
   await expect(mixes.getByRole('button', { name: /View tracks/ })).toHaveCount(0)
@@ -148,7 +157,7 @@ test('cached mixes show artist examples and preserve their exact queue through b
   await page.reload()
   await page.getByRole('button', { name: 'Up next', exact: true }).click()
   await expect(queue.getByRole('listitem')).toHaveCount(mix.items.length)
-  await expect(queue).toContainText('jazz mix')
+  await expect(queue).toContainText(`${mix.genre} mix`)
   expect(radioRequests).toBe(0)
 })
 

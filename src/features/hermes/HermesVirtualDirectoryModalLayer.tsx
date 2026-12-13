@@ -47,7 +47,7 @@ const HermesCreateProjectDialog = component(
         }}
         dismissible={!props.model.pending}
         title='Create Hermes project'
-        class='sm:max-w-md max-h-[85dvh] overflow-y-auto'
+        class='sm:max-w-md max-h-[85dvh] gap-2 overflow-y-auto'
       >
         <Input
           autofocus
