@@ -32,9 +32,9 @@ describe('file response schemas', () => {
     const listing = decode({
       files: [],
       virtualDirectory: {
-        provider: 'hermes',
+        provider: 'virtual',
         kind: 'project',
-        path: 'hermes/test',
+        path: 'virtual/test',
         capabilities: ['createFile'],
         offset: 0,
         pageSize: 50,
@@ -42,8 +42,8 @@ describe('file response schemas', () => {
         nextOffset: null,
       },
       virtualEntries: {
-        'hermes/test': {
-          provider: 'hermes',
+        'virtual/test': {
+          provider: 'virtual',
           kind: 'project',
           id: 'test',
           metadata: { name: 'Test' },
@@ -52,17 +52,17 @@ describe('file response schemas', () => {
       },
     })
     expect(listing.virtualDirectory?.nextOffset).toBeUndefined()
-    expect(listing.virtualEntries?.['hermes/test']?.capabilities).toEqual([])
-    expect(listing.virtualEntries?.['hermes/test']?.appearance?.color).toBeUndefined()
+    expect(listing.virtualEntries?.['virtual/test']?.capabilities).toEqual([])
+    expect(listing.virtualEntries?.['virtual/test']?.appearance?.color).toBeUndefined()
   })
 
   test('retains provider-specific open target fields while validating their common contract', () => {
     const decode = Schema.decodeUnknownSync(directoryListingSchema)
     const entry = {
-      provider: 'hermes',
+      provider: 'virtual',
       kind: 'session',
       capabilities: ['open'],
-      openTarget: { provider: 'hermes', type: 'hermesSession', sessionId: 's1', readOnly: true },
+      openTarget: { provider: 'virtual', type: 'virtualSession', sessionId: 's1', readOnly: true },
     }
     expect(
       decode({ files: [], virtualEntries: { session: entry } }).virtualEntries?.session?.openTarget,
@@ -71,7 +71,7 @@ describe('file response schemas', () => {
       decode({
         files: [],
         virtualEntries: {
-          session: { ...entry, openTarget: { provider: 'hermes', sessionId: 's1' } },
+          session: { ...entry, openTarget: { provider: 'virtual', sessionId: 's1' } },
         },
       }),
     ).toThrow()

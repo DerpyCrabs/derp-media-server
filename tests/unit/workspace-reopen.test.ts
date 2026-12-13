@@ -64,7 +64,3 @@ test('restoring after all siblings close does not leave dangling group reference
   expect(result.state.windows).toHaveLength(1)
   expect(result.state.windows[0]?.tabGroupId).toBeNull()
 })
-test('unsaved Hermes sessions are not resurrected', () => {
-  const window = { ...browserTab('a'), type: 'hermes' as const, hermes: { draftId: 'discarded' } }
-  expect(captureClosedWindows(baseState([window]), [window])).toBeNull()
-})

@@ -409,9 +409,9 @@ mod tests {
             },
             image_optimization: ImageOptimizationConfig::default(),
             playback: Default::default(),
-            hermes: None,
             music: crate::config::MusicConfig::default(),
             media_ai: Default::default(),
+            reader_ai: None,
         };
         state_db::initialize(&config).unwrap();
         let (admin_events, _) = broadcast::channel(4);

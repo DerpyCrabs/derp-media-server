@@ -61,9 +61,9 @@ struct RawConfig {
     file_search: Option<RawFileSearchConfig>,
     image_optimization: Option<serde_json::Value>,
     playback: Option<serde_json::Value>,
-    hermes: Option<RawHermesConfig>,
     #[serde(default)]
     media_ai: MediaAiConfig,
+    reader_ai: Option<ReaderAiConfig>,
     #[serde(default)]
     music: MusicConfig,
 }
@@ -84,48 +84,69 @@ impl std::fmt::Debug for MusicConfig {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+fn default_true() -> bool {
+    true
+}
+
+fn default_ai_provider() -> String {
+    "subscription".into()
+}
+
+fn default_ai_model() -> String {
+    "gpt-5.6-luna".into()
+}
+
+fn default_ai_endpoint() -> String {
+    "http://localhost:8000/v1".into()
+}
+
+#[derive(Clone, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct RawHermesConfig {
-    gateway_url: String,
-    token: Option<String>,
-    token_env: Option<String>,
-    profile: Option<String>,
-    filesystem_mode: Option<HermesFilesystemMode>,
+pub struct ReaderAiConfig {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(default = "default_ai_provider")]
+    pub provider: String,
+    #[serde(default = "default_ai_model")]
+    pub model: String,
+    #[serde(default = "default_true")]
+    pub fast: bool,
+    #[serde(default = "default_ai_endpoint")]
+    pub endpoint: String,
     #[serde(default)]
-    auto_start: bool,
-    home: Option<PathBuf>,
+    pub api_key: String,
+    #[serde(default)]
+    pub auth_file: String,
 }
 
-#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "lowercase")]
-pub enum HermesFilesystemMode {
-    Upload,
-    Shared,
+impl std::fmt::Debug for ReaderAiConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ReaderAiConfig")
+            .field("enabled", &self.enabled)
+            .field("provider", &self.provider)
+            .field("model", &self.model)
+            .field("fast", &self.fast)
+            .finish_non_exhaustive()
+    }
 }
 
-#[derive(Clone)]
-pub struct HermesConfig {
-    pub gateway_url: url::Url,
-    pub token: Option<String>,
-    pub profile: Option<String>,
-    #[allow(dead_code)]
-    pub filesystem_mode: HermesFilesystemMode,
-    pub auto_start: bool,
-    pub home: Option<PathBuf>,
-}
+impl ReaderAiConfig {
+    pub fn to_media_ai_config(&self) -> MediaAiConfig {
+        MediaAiConfig {
+            enabled: self.enabled,
+            provider: self.provider.clone(),
+            model: self.model.clone(),
+            fast: self.fast,
+            thumbnails: false,
+            endpoint: self.endpoint.clone(),
+            api_key: self.api_key.clone(),
+            auth_file: self.auth_file.clone(),
+            paused: false,
+        }
+    }
 
-impl std::fmt::Debug for HermesConfig {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("HermesConfig")
-            .field("gateway_url", &self.gateway_url)
-            .field("token", &self.token.as_ref().map(|_| "[redacted]"))
-            .field("profile", &self.profile)
-            .field("filesystem_mode", &self.filesystem_mode)
-            .field("auto_start", &self.auto_start)
-            .field("home", &self.home)
-            .finish()
+    fn validate(&self) -> Result<(), String> {
+        validate_ai_provider(&self.provider, &self.model, &self.endpoint, "readerAi")
     }
 }
 
@@ -223,8 +244,8 @@ pub struct Config {
     pub file_search: FileSearchConfig,
     pub image_optimization: ImageOptimizationConfig,
     pub playback: PlaybackConfig,
-    pub hermes: Option<HermesConfig>,
     pub media_ai: MediaAiConfig,
+    pub reader_ai: Option<ReaderAiConfig>,
     pub music: MusicConfig,
 }
 
@@ -268,66 +289,43 @@ impl std::fmt::Debug for MediaAiConfig {
             .finish_non_exhaustive()
     }
 }
+fn validate_ai_provider(
+    provider: &str,
+    model: &str,
+    endpoint: &str,
+    prefix: &str,
+) -> Result<(), String> {
+    if !["subscription", "compatible"].contains(&provider)
+        || model.is_empty()
+        || model.len() > 100
+    {
+        return Err(format!("Invalid {prefix}.provider or {prefix}.model"));
+    }
+    if provider == "compatible" {
+        let url = url::Url::parse(endpoint)
+            .map_err(|_| format!("{prefix}.endpoint must be an HTTP URL ending in /v1"))?;
+        if !["http", "https"].contains(&url.scheme())
+            || url.host_str().is_none()
+            || !url.username().is_empty()
+            || url.password().is_some()
+            || url.query().is_some()
+            || url.fragment().is_some()
+            || !url.path().trim_end_matches('/').ends_with("/v1")
+        {
+            return Err(format!("{prefix}.endpoint must be an HTTP URL ending in /v1"));
+        }
+    }
+    Ok(())
+}
+
 impl MediaAiConfig {
     fn validate(&self, file_search: bool) -> Result<(), String> {
-        if !["subscription", "compatible"].contains(&self.provider.as_str())
-            || self.model.is_empty()
-            || self.model.len() > 100
-        {
-            return Err("Invalid mediaAi.provider or mediaAi.model".into());
-        }
+        validate_ai_provider(&self.provider, &self.model, &self.endpoint, "mediaAi")?;
         if self.enabled && !file_search {
             return Err("mediaAi requires fileSearch.enabled".into());
         }
-        if self.provider == "compatible" {
-            let url = url::Url::parse(&self.endpoint)
-                .map_err(|_| "mediaAi.endpoint must be an HTTP URL ending in /v1")?;
-            if !["http", "https"].contains(&url.scheme())
-                || url.host_str().is_none()
-                || !url.username().is_empty()
-                || url.password().is_some()
-                || url.query().is_some()
-                || url.fragment().is_some()
-                || !url.path().trim_end_matches('/').ends_with("/v1")
-            {
-                return Err("mediaAi.endpoint must be an HTTP URL ending in /v1".into());
-            }
-        }
         Ok(())
     }
-}
-
-fn hermes_config(raw: Option<RawHermesConfig>) -> Result<Option<HermesConfig>, String> {
-    let Some(raw) = raw else { return Ok(None) };
-    if raw.token.is_some() && raw.token_env.is_some() {
-        return Err("hermes.token and hermes.tokenEnv cannot both be configured".into());
-    }
-    let mut gateway_url = url::Url::parse(raw.gateway_url.trim())
-        .map_err(|_| "hermes.gatewayUrl must be a valid HTTP URL".to_string())?;
-    if gateway_url.scheme() != "http" || gateway_url.host_str().is_none() {
-        return Err("hermes.gatewayUrl must be a valid HTTP URL".into());
-    }
-    gateway_url.set_query(None);
-    gateway_url.set_fragment(None);
-    if !gateway_url.path().ends_with('/') {
-        gateway_url.set_path(&format!("{}/", gateway_url.path()));
-    }
-    let token = match raw.token_env {
-        Some(name) => Some(
-            env::var(&name)
-                .map_err(|_| format!("Hermes token environment variable {name} is not set"))?,
-        ),
-        None => raw.token,
-    }
-    .filter(|value| !value.is_empty());
-    Ok(Some(HermesConfig {
-        gateway_url,
-        token,
-        profile: raw.profile.filter(|value| !value.trim().is_empty()),
-        filesystem_mode: raw.filesystem_mode.unwrap_or(HermesFilesystemMode::Upload),
-        auto_start: raw.auto_start,
-        home: raw.home,
-    }))
 }
 
 fn parse_cache_size(value: &str) -> Result<u64, String> {
@@ -686,6 +684,13 @@ impl Config {
         self.roots.len() > 1 || self.filesystem_root()
     }
 
+    pub fn reader_ai_settings(&self) -> Option<MediaAiConfig> {
+        if let Some(reader_ai) = &self.reader_ai {
+            return reader_ai.enabled.then(|| reader_ai.to_media_ai_config());
+        }
+        self.media_ai.enabled.then(|| self.media_ai.clone())
+    }
+
     pub fn load() -> Result<Self, String> {
         let cwd = env::current_dir().map_err(|e| e.to_string())?;
         let mut config_path = env::var("CONFIG_PATH")
@@ -894,7 +899,6 @@ impl Config {
                 4096,
             ),
         };
-        let hermes = hermes_config(raw.hermes)?;
         let mut media_ai = raw.media_ai;
         media_ai.validate(file_search.enabled)?;
         if !media_ai.auth_file.is_empty() && Path::new(&media_ai.auth_file).is_relative() {
@@ -902,6 +906,16 @@ impl Config {
                 .join(&media_ai.auth_file)
                 .to_string_lossy()
                 .into_owned();
+        }
+        let mut reader_ai = raw.reader_ai;
+        if let Some(reader_ai) = reader_ai.as_mut() {
+            reader_ai.validate()?;
+            if !reader_ai.auth_file.is_empty() && Path::new(&reader_ai.auth_file).is_relative() {
+                reader_ai.auth_file = config_dir
+                    .join(&reader_ai.auth_file)
+                    .to_string_lossy()
+                    .into_owned();
+            }
         }
         Ok(Self {
             desktop_mode: raw.desktop_mode,
@@ -913,8 +927,8 @@ impl Config {
             file_search,
             image_optimization,
             playback,
-            hermes,
             media_ai,
+            reader_ai,
             music: raw.music,
         })
     }
@@ -1009,31 +1023,29 @@ mod tests {
     }
 
     #[test]
-    fn hermes_config_validates_and_defaults() {
-        let raw: RawConfig =
-            json5::from_str(r#"{ hermes: { gatewayUrl: "http://127.0.0.1:4000" } }"#).unwrap();
-        let config = hermes_config(raw.hermes).unwrap().unwrap();
-        assert_eq!(config.gateway_url.as_str(), "http://127.0.0.1:4000/");
-        assert_eq!(config.filesystem_mode, HermesFilesystemMode::Upload);
-        assert!(!config.auto_start);
+    fn reader_ai_config_validates_defaults_and_falls_back_to_media_ai() {
+        let absent: RawConfig = json5::from_str("{}").unwrap();
+        assert!(absent.reader_ai.is_none());
 
-        let secret = HermesConfig {
-            token: Some("never-print-this".into()),
-            ..config.clone()
-        };
-        assert!(!format!("{secret:?}").contains("never-print-this"));
-
-        let raw: RawConfig = json5::from_str(
-            r#"{ hermes: { gatewayUrl: "http://localhost:4000", token: "a", tokenEnv: "B" } }"#,
+        let local: RawConfig = json5::from_str(
+            r#"{ readerAi: { provider: "compatible", endpoint: "http://localhost:11434/v1", model: "qwen2.5", apiKey: "secret-key" } }"#,
         )
         .unwrap();
-        assert!(hermes_config(raw.hermes).is_err());
+        let reader = local.reader_ai.as_ref().unwrap();
+        assert!(reader.enabled);
+        assert!(reader.validate().is_ok());
+        assert!(!format!("{reader:?}").contains("secret-key"));
 
-        let raw: RawConfig = json5::from_str(
-            r#"{ hermes: { gatewayUrl: "ftp://invalid", filesystemMode: "shared" } }"#,
+        let disabled: RawConfig =
+            json5::from_str(r#"{ readerAi: { enabled: false } }"#).unwrap();
+        assert!(!disabled.reader_ai.as_ref().unwrap().enabled);
+
+        assert!(json5::from_str::<RawConfig>(r#"{ readerAi: { unknownOption: true } }"#).is_err());
+        let bad: RawConfig = json5::from_str(
+            r#"{ readerAi: { provider: "compatible", endpoint: "http://localhost:11434/api" } }"#,
         )
         .unwrap();
-        assert!(hermes_config(raw.hermes).is_err());
+        assert!(bad.reader_ai.unwrap().validate().is_err());
     }
 
     #[test]

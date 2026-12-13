@@ -1,18 +1,6 @@
-import { Effect } from 'effect'
 import type { WindowDefinition as WorkspaceWindowDefinition } from '@/lib/models/window-model'
 import type { PersistedWorkspaceState } from './workspace'
 import { groupIdForWindow, pruneTabGroupSplitsState } from '@/workspace/tabs/tab-group-ops'
-export function confirmWorkspaceWindowsSequentially(
-  windows: readonly WorkspaceWindowDefinition[],
-  confirm: (hermes: WorkspaceWindowDefinition['hermes']) => Effect.Effect<boolean, unknown>,
-) {
-  return Effect.gen(function* () {
-    for (const window of windows) {
-      if (!(yield* confirm(window.hermes))) return false
-    }
-    return true
-  })
-}
 export function closeWorkspaceWindows(
   state: PersistedWorkspaceState,
   windowIds: ReadonlySet<string>,

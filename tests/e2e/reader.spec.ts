@@ -862,73 +862,39 @@ test.describe('Reader', () => {
   })
 
   test('ports Define Markdown and plain Translate selection actions', async ({ page }) => {
-    let turnRequests = 0
-    const archivedSessions: string[] = []
-    await page.route('**/api/hermes/capabilities', async (route) => {
-      await route.fulfill({ json: { compatible: true, readerAi: true } })
+    const requests: { task: string; kind: string; text: string; detail: string }[] = []
+    await page.route('**/api/reader-ai/status', async (route) => {
+      await route.fulfill({ json: { enabled: true } })
     })
-    await page.addInitScript(() => {
-      class MockEventSource {
-        static latest: MockEventSource | undefined
-        onmessage: ((event: MessageEvent<string>) => void) | null = null
-        onerror: (() => void) | null = null
-
-        constructor() {
-          MockEventSource.latest = this
-        }
-
-        close() {}
+    await page.route('**/api/reader-ai/complete', async (route) => {
+      const body = route.request().postDataJSON() as {
+        task: string
+        kind: string
+        text: string
+        detail: string
       }
-      Object.defineProperty(window, 'EventSource', { configurable: true, value: MockEventSource })
-      const target = window as typeof window & { __emitReaderAi?: (payload: unknown) => void }
-      target.__emitReaderAi = (payload) =>
-        MockEventSource.latest?.onmessage?.(
-          new MessageEvent('message', { data: JSON.stringify(payload) }),
-        )
-    })
-    await page.route('**/api/hermes/turn', async (route) => {
-      turnRequests += 1
-      await route.fulfill({ json: { sessionId: `reader-e2e-${turnRequests}` } })
-    })
-    await page.route('**/api/hermes/archive', async (route) => {
-      const body = route.request().postDataJSON() as { sessionId?: string }
-      if (body.sessionId) archivedSessions.push(body.sessionId)
-      await route.fulfill({ json: { archived: true } })
+      requests.push(body)
+      await route.fulfill({
+        json: {
+          text:
+            body.task === 'define' ? '**Meaning:** definition result' : 'Plain translation result',
+        },
+      })
     })
 
     await openSamplePdf(page)
     await disableAutomaticSelectionAction(page)
     await selectPdfLines(page, 'Selectable reader text')
     await page.getByTestId('reader-define').click()
-    await expect.poll(() => turnRequests).toBe(1)
-    await page.evaluate(() => {
-      const target = window as typeof window & { __emitReaderAi?: (payload: unknown) => void }
-      target.__emitReaderAi?.({
-        params: {
-          durable_session_id: 'reader-e2e-1-rotated',
-          previous_durable_session_id: 'reader-e2e-1',
-          type: 'message.complete',
-          payload: { text: '**Meaning:** definition result' },
-        },
-      })
-    })
+    await expect.poll(() => requests.length).toBe(1)
+    expect(requests[0]?.task).toBe('define')
     await expect(page.getByTestId('reader-ai-result').locator('.cm-md-strong')).toHaveText(
       'Meaning:',
     )
-    await expect.poll(() => archivedSessions).toContain('reader-e2e-1-rotated')
 
     await page.getByTestId('reader-translate').click()
-    await expect.poll(() => turnRequests).toBe(2)
-    await page.evaluate(() => {
-      const target = window as typeof window & { __emitReaderAi?: (payload: unknown) => void }
-      target.__emitReaderAi?.({
-        params: {
-          durable_session_id: 'reader-e2e-2',
-          type: 'message.complete',
-          payload: { text: 'Plain translation result' },
-        },
-      })
-    })
+    await expect.poll(() => requests.length).toBe(2)
+    expect(requests[1]?.task).toBe('translate')
     await expect(page.getByTestId('reader-ai-result')).toHaveText('Plain translation result')
     await expect(page.getByTestId('reader-ai-result').locator('p')).toHaveCount(0)
   })
@@ -937,37 +903,22 @@ test.describe('Reader', () => {
     test(`ignores stale AI output when selection changes during a ${automatic ? 'automatic' : 'manual'} request`, async ({
       page,
     }) => {
-      let turnRequests = 0
-      await page.route('**/api/hermes/capabilities', async (route) => {
-        await route.fulfill({ json: { compatible: true, readerAi: true } })
+      const pending: Array<() => Promise<void>> = []
+      await page.route('**/api/reader-ai/status', async (route) => {
+        await route.fulfill({ json: { enabled: true } })
       })
-      await page.addInitScript(() => {
-        class MockEventSource {
-          static instances: MockEventSource[] = []
-          onmessage: ((event: MessageEvent<string>) => void) | null = null
-          onerror: (() => void) | null = null
-
-          constructor() {
-            MockEventSource.instances.push(this)
-          }
-
-          close() {}
-        }
-        Object.defineProperty(window, 'EventSource', { configurable: true, value: MockEventSource })
-        const target = window as typeof window & {
-          __emitReaderAiAt?: (index: number, payload: unknown) => void
-        }
-        target.__emitReaderAiAt = (index, payload) =>
-          MockEventSource.instances[index]?.onmessage?.(
-            new MessageEvent('message', { data: JSON.stringify(payload) }),
-          )
-      })
-      await page.route('**/api/hermes/turn', async (route) => {
-        turnRequests += 1
-        await route.fulfill({ json: { sessionId: `reader-stale-${turnRequests}` } })
-      })
-      await page.route('**/api/hermes/archive', async (route) => {
-        await route.fulfill({ json: { archived: true } })
+      await page.route('**/api/reader-ai/complete', async (route) => {
+        const index = pending.length
+        await new Promise<void>((resolve) => {
+          pending.push(async () => {
+            try {
+              await route.fulfill({
+                json: { text: index === 0 ? 'stale definition' : 'fresh definition' },
+              })
+            } catch {}
+            resolve()
+          })
+        })
       })
 
       await openSamplePdf(page)
@@ -976,41 +927,19 @@ test.describe('Reader', () => {
       await page.getByRole('button', { name: automatic ? 'define' : 'none', exact: true }).click()
       await selectPdfLines(page, 'Selectable reader text')
       if (!automatic) await page.getByTestId('reader-define').click()
-      await expect.poll(() => turnRequests).toBe(1)
+      await expect.poll(() => pending.length).toBe(1)
       await selectPdfLines(page, 'Second selected line')
-      if (automatic) await expect.poll(() => turnRequests).toBe(2)
+      if (automatic) await expect.poll(() => pending.length).toBe(2)
 
-      await page.evaluate(() => {
-        const target = window as typeof window & {
-          __emitReaderAiAt?: (index: number, payload: unknown) => void
-        }
-        target.__emitReaderAiAt?.(0, {
-          params: {
-            durable_session_id: 'reader-stale-1',
-            type: 'message.complete',
-            payload: { text: 'stale definition' },
-          },
-        })
-      })
+      await pending[0]?.()
       await expect(page.getByTestId('reader-selection-menu')).not.toContainText('stale definition')
 
       if (!automatic) {
         await expect(page.getByTestId('reader-ai-result')).toHaveCount(0)
         await page.getByTestId('reader-define').click()
-        await expect.poll(() => turnRequests).toBe(2)
+        await expect.poll(() => pending.length).toBe(2)
       }
-      await page.evaluate(() => {
-        const target = window as typeof window & {
-          __emitReaderAiAt?: (index: number, payload: unknown) => void
-        }
-        target.__emitReaderAiAt?.(1, {
-          params: {
-            durable_session_id: 'reader-stale-2',
-            type: 'message.complete',
-            payload: { text: 'fresh definition' },
-          },
-        })
-      })
+      await pending[1]?.()
       await expect(page.getByTestId('reader-ai-result')).toHaveText('fresh definition')
     })
   }

@@ -13,7 +13,6 @@ import {
   reconcileLayoutBoundsFromSnapZones,
   WORKSPACE_WINDOW_MIN_VISIBLE_PX,
 } from './workspace-geometry'
-import { HermesSessions } from '@/features/hermes/hermes-session-store'
 import {
   CANVAS_MIN_WINDOW_HEIGHT,
   CANVAS_MIN_WINDOW_WIDTH,
@@ -83,19 +82,7 @@ export function sanitizePersistedWorkspaceState(
 }
 
 export function persistentWorkspaceWindows(windows: readonly WindowDefinition[]) {
-  return windows
-    .filter((window) => window.type !== 'hermes' || !!window.hermes?.sessionId)
-    .filter(
-      (window) =>
-        window.type !== 'hermes' ||
-        !window.hermes?.sessionId ||
-        !HermesSessions.deletedIds.has(window.hermes.sessionId),
-    )
-    .map((window) => {
-      if (window.type !== 'hermes') return window
-      const { draftId: _draftId, ...hermes } = window.hermes ?? {}
-      return { ...window, hermes }
-    })
+  return [...windows]
 }
 
 function sanitizeWorkspaceFocus(
@@ -288,7 +275,6 @@ function sanitizeTilingPlacement(value: unknown): TilingPlacement | null {
 const CANVAS_WINDOW_SIZE_KEYS: CanvasWindowSizeKey[] = [
   'browser',
   'viewer',
-  'hermes',
   'viewer-audio',
   'viewer-video',
   'viewer-image',
@@ -363,12 +349,10 @@ export function normalizePersistedWorkspaceState(
     return (
       typeof window.id === 'string' &&
       window.id.length > 0 &&
-      (window.type === 'browser' || window.type === 'viewer' || window.type === 'hermes') &&
+      (window.type === 'browser' || window.type === 'viewer') &&
       typeof window.title === 'string' &&
       !!window.source &&
-      isValidSource(window.source) &&
-      (window.type !== 'hermes' ||
-        (window.source.kind === 'local' && typeof window.hermes?.sessionId === 'string'))
+      isValidSource(window.source)
     )
   }
   if (parsed.windows.some((window) => !validWindow(window))) return null

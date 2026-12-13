@@ -20,7 +20,6 @@ import { createBrowserHistoryLifetime } from './lib/browser/browser-history'
 import { createThemeLifetime } from './lib/state/theme-lifetime'
 import { appDialogs } from './lib/ui/app-dialog'
 import { queryCache } from './lib/api/cache'
-import { createHermesLifetime } from './features/hermes/hermes-session-store'
 import { createClientPreferencesLifetime } from './workspace/shared/client-preferences-store'
 import { readerPreferences } from './features/reader/ReaderPreferences'
 
@@ -38,7 +37,6 @@ const application = Effect.scoped(
     yield* own(createBrowserHistoryLifetime)
     yield* own(createThemeLifetime)
     yield* own(createClientPreferencesLifetime)
-    yield* own(createHermesLifetime)
     yield* own(() => readerPreferences)
     yield* own(() => initializePlayback(createOwnerBrowserPlaybackSession()))
     yield* own(createPlaybackPathMutationLifetime)

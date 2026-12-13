@@ -36,7 +36,6 @@ function content(): ApplicationWindowContentProps {
         play: noop,
       },
       viewer: { updateViewing: noop },
-      hermes: { sessionCreated: noop, titleChanged: noop },
     },
     autoPlayVideo: false,
   }
@@ -65,7 +64,6 @@ describe('window content publication', () => {
       { initialState: { viewing: '/books/book.pdf' } },
       { title: 'Renamed' },
       { source: { kind: 'local' as const, rootPath: '/another-root' } },
-      { hermes: { sessionId: 'another-session' } },
       { type: 'viewer' as const },
     ]) {
       expect(

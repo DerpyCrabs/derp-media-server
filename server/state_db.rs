@@ -497,8 +497,8 @@ mod tests {
             image_optimization: ImageOptimizationConfig::default(),
             playback: Default::default(),
             data_path,
-            hermes: None,
             media_ai: Default::default(),
+            reader_ai: None,
             music: Default::default(),
         }
     }

@@ -26,14 +26,7 @@ export type WorkspaceViewerActions = Readonly<{
   dismissListenOnly?: (windowId: string) => void
 }>
 
-export type WorkspaceHermesActions = Readonly<{
-  sessionCreated: (windowId: string, sessionId: string) => void
-  branchCreated?: (windowId: string, sessionId: string, title: string) => void
-  titleChanged: (windowId: string, title: string) => void
-}>
-
 export type WorkspaceWindowActions = Readonly<{
   browser: WorkspaceBrowserActions
   viewer: WorkspaceViewerActions
-  hermes: WorkspaceHermesActions
 }>

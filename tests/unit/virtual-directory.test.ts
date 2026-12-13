@@ -18,19 +18,7 @@ describe('virtual-directory interface', () => {
     expect(hasVirtualCapability(entry, 'deletePermanently')).toBe(false)
   })
 
-  test('uses one appearance resolver for Hermes rows, windows, and pins', () => {
-    expect(virtualAppearanceForPath('Hermes Sessions')).toEqual({
-      icon: 'agent-directory',
-      tone: 'violet',
-    })
-    expect(virtualAppearanceForPath('Hermes Sessions/session/abc')).toEqual({
-      icon: 'agent-session',
-      tone: 'violet',
-    })
-    expect(virtualAppearanceForPath('Hermes Sessions/project/p1')).toEqual({
-      icon: 'project',
-      tone: 'indigo',
-    })
+  test('returns undefined appearance for regular paths', () => {
     expect(virtualAppearanceForPath('Documents')).toBeUndefined()
   })
 
@@ -39,15 +27,15 @@ describe('virtual-directory interface', () => {
     expect(
       virtualFileSizeVisible(
         { isDirectory: false },
-        { provider: 'hermes', kind: 'session', capabilities: [] },
+        { provider: 'fake', kind: 'session', capabilities: [] },
       ),
     ).toBe(false)
   })
 
-  test('summarizes Hermes session state without fake file metadata', () => {
+  test('summarizes virtual session state without fake file metadata', () => {
     expect(
       virtualEntrySubtitle({
-        provider: 'hermes',
+        provider: 'fake',
         kind: 'session',
         capabilities: [],
         metadata: { pending_approval: true, source: 'desktop', cwd: 'C:/work/app' },

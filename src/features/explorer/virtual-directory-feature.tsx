@@ -1,12 +1,12 @@
-import type { JSX } from 'effectweb'
+import { modelOwner, type JSX } from 'effectweb'
 import type { FileItem } from '@/lib/files/types'
 import type {
+  VirtualCapability,
   VirtualDirectory,
   VirtualEntry,
   VirtualOpenTarget,
 } from '@/lib/files/virtual-directory'
-import { createHermesVirtualDirectory } from '@/features/hermes/hermes-virtual-directory'
-import { HermesVirtualDirectoryModalLayer } from '@/features/hermes/HermesVirtualDirectoryModalLayer'
+import type { FileBrowserActionOverrides } from './file-browser-action-overrides'
 import type { ModalOverlayScope } from './modal-overlay-scope'
 export type VirtualDirectoryFeatureOptions = Readonly<{
   currentPath: () => string
@@ -20,30 +20,31 @@ export type VirtualDirectoryModal = Readonly<{
   provider: string
   render: (overlayScope?: ModalOverlayScope) => JSX.Element
 }>
-export function createVirtualDirectoryFeature(options: VirtualDirectoryFeatureOptions) {
-  const hermes = createHermesVirtualDirectory(options)
+export type VirtualDirectoryFeature = Readonly<{
+  canCreateFile: boolean
+  canCreateFolder: boolean
+  openCreateFolder: () => boolean
+  open: (file: FileItem) => boolean
+  download: (file: FileItem) => boolean
+  handleAction: (
+    action: VirtualCapability,
+    file: FileItem,
+    callbacks: { rename: (file: FileItem) => void; remove: (file: FileItem) => void },
+  ) => void
+  actionOverrides?: FileBrowserActionOverrides
+  modal?: VirtualDirectoryModal
+}>
+export function createVirtualDirectoryFeature(_options: VirtualDirectoryFeatureOptions) {
+  const owner = modelOwner<Record<string, never>>({})
   return {
-    source: hermes.source,
-    read: hermes.read,
-    dispose: hermes.dispose,
+    source: owner.source,
+    read: owner.read,
+    dispose: () => owner.dispose(),
     snapshot: (
-      state: ReturnType<typeof hermes.read>,
-      directory: VirtualDirectory | undefined,
-      files: readonly FileItem[],
-      entry: (file: FileItem) => VirtualEntry | undefined,
-    ) => {
-      if (directory?.provider !== 'hermes') return undefined
-      const feature = hermes.snapshot(state, { directory, files, entry })
-      const modal: VirtualDirectoryModal = {
-        provider: 'hermes',
-        render: (overlayScope) => (
-          <HermesVirtualDirectoryModalLayer model={feature.modal} overlayScope={overlayScope} />
-        ),
-      }
-      return { ...feature, modal }
-    },
+      _state: ReturnType<typeof owner.read>,
+      _directory: VirtualDirectory | undefined,
+      _files: readonly FileItem[],
+      _entry: (file: FileItem) => VirtualEntry | undefined,
+    ): VirtualDirectoryFeature | undefined => undefined,
   }
 }
-export type VirtualDirectoryFeature = NonNullable<
-  ReturnType<ReturnType<typeof createVirtualDirectoryFeature>['snapshot']>
->

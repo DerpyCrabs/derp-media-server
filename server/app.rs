@@ -13,7 +13,6 @@ use base64::Engine;
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::{
-    collections::{HashMap, HashSet},
     sync::Arc,
     time::UNIX_EPOCH,
 };
@@ -28,7 +27,6 @@ pub(crate) struct AppState {
     pub client: reqwest::Client,
     pub events: tokio::sync::broadcast::Sender<FileEvent>,
     pub admin_events: tokio::sync::broadcast::Sender<Value>,
-    pub hermes_events: tokio::sync::broadcast::Sender<Value>,
     pub database: AppDatabase,
     pub settings: SettingsRepository,
     pub stats: StatsRepository,
@@ -37,12 +35,8 @@ pub(crate) struct AppState {
     pub thumbnails: thumbnails::Thumbnailer,
     pub image_variants: image_variants::ImageVariants,
     pub file_search: Arc<FileSearch>,
-    pub hermes: Option<Arc<dyn crate::hermes::HermesTransport>>,
-    pub hermes_project_operations: Mutex<()>,
     pub file_mutations: Mutex<()>,
     pub playback: crate::video_playback::PlaybackRuntime,
-    pub hermes_runtime_ids: Mutex<HashMap<String, String>>,
-    pub hermes_active_ids: Mutex<HashSet<String>>,
 }
 
 #[derive(Clone, Debug, Serialize)]

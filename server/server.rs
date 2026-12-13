@@ -6,7 +6,6 @@ use crate::{
 };
 use axum::{Router, extract::DefaultBodyLimit};
 use std::{
-    collections::{HashMap, HashSet},
     io::Write,
     process::Stdio,
     sync::Arc,
@@ -58,7 +57,6 @@ fn router(state: Shared) -> Router {
         .merge(routes::desktop::router())
         .merge(routes::files::router())
         .merge(crate::file_jobs::router())
-        .merge(routes::hermes_chat::router())
         .merge(routes::settings::router())
         .merge(routes::search::router())
         .merge(routes::stats::router())
@@ -100,35 +98,10 @@ pub(crate) async fn run() {
     let search_roots = config.roots.clone();
     let (events, _) = tokio::sync::broadcast::channel(256);
     let (admin_events, _) = tokio::sync::broadcast::channel(256);
-    let (hermes_events, _) = tokio::sync::broadcast::channel(1024);
-    let (hermes_transport_events, _) = tokio::sync::broadcast::channel(1024);
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(15))
         .build()
         .unwrap();
-    let mut managed_hermes = match crate::hermes_process::start(config.hermes.as_ref()).await {
-        Ok(managed) => managed,
-        Err(error) => {
-            eprintln!("Failed to auto-start Hermes backend: {error}");
-            None
-        }
-    };
-    let mut hermes_config = config.hermes.clone();
-    if let (Some(config), Some(token)) = (
-        hermes_config.as_mut(),
-        managed_hermes
-            .as_ref()
-            .and_then(|managed| managed.token.clone()),
-    ) {
-        config.token = Some(token);
-    }
-    let hermes: Option<Arc<dyn crate::hermes::HermesTransport>> = hermes_config.map(|value| {
-        Arc::new(crate::hermes::HermesHub::new(
-            value,
-            client.clone(),
-            hermes_transport_events.clone(),
-        )) as Arc<dyn crate::hermes::HermesTransport>
-    });
     let state = Arc::new(AppState {
         file_jobs: Default::default(),
         config: config.clone(),
@@ -138,7 +111,6 @@ pub(crate) async fn run() {
         client,
         events,
         admin_events,
-        hermes_events,
         database: state_db::AppDatabase::from_config(&config),
         settings: crate::settings_persistence::SettingsRepository::from_config(&config),
         stats: crate::stats_persistence::StatsRepository::from_config(&config),
@@ -153,16 +125,11 @@ pub(crate) async fn run() {
             config.image_optimization.clone(),
         ),
         file_search: FileSearch::new(config.file_search.clone(), search_roots, config.named_roots()),
-        hermes,
-        hermes_project_operations: Mutex::new(()),
         file_mutations: Mutex::new(()),
         playback: crate::video_playback::PlaybackRuntime::new(&config),
-        hermes_runtime_ids: Mutex::new(HashMap::new()),
-        hermes_active_ids: Mutex::new(HashSet::new()),
     });
     crate::media_ai::start(&state);
     crate::music::start(&state);
-    routes::hermes_chat::start_event_bridge(&state, hermes_transport_events.subscribe());
     println!("Media server listening on http://localhost:{}", config.port);
     println!(
         "Workspace available at http://localhost:{}/workspace",
@@ -193,12 +160,6 @@ pub(crate) async fn run() {
         .await
         .unwrap();
     if let Some(child) = vite.as_mut() {
-        let _ = child.kill().await;
-    }
-    if let Some(child) = managed_hermes
-        .as_mut()
-        .and_then(|managed| managed.child.as_mut())
-    {
         let _ = child.kill().await;
     }
 }

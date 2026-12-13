@@ -49,8 +49,8 @@ Path: `CONFIG_PATH` or `--config-path=...`. Options can also be set via environm
 | `fileSearch`        |                    | Persistent filename/path search index settings                                             |
 | `imageOptimization` |                    | Responsive viewer variants and disk-cache settings                                         |
 | `playback`          |                    | Video conversion permission, shared playback cache, and CPU thread limit                   |
-| `mediaAi`           |                    | Optional recommendations and natural-language search                                       |
-| `hermes`            |                    | Optional Hermes gateway, profile, and filesystem integration                               |
+| `mediaAi`           |                    | Optional recommendations, natural-language search, and Reader AI fallback                  |
+| `readerAi`          |                    | Optional local or subscription model override for Reader definitions and translations      |
 
 `dataPath` is config-file only and contains app-created settings, stats, search index,
 thumbnails, and optimized image variants. It defaults to `app-data` next to the config file.
@@ -171,10 +171,16 @@ output, and legacy audio extracts; image caches have a separate budget. Unused o
 oldest first, active transfers are protected, and playback reports an error if the output cannot
 fit. Cancelled temporary output is deleted; stale temporary files are removed on startup.
 
-Hermes chat and Reader AI are optional and use the configured Hermes gateway.
+Reader AI (definitions and translations) automatically uses `mediaAi` when enabled, or can be configured independently with `readerAi` using a local OpenAI-compatible model or a Codex subscription:
 
 ```jsonc
-{ "hermes": { "gatewayUrl": "http://127.0.0.1:4000", "profile": "default" } }
+{
+  "readerAi": {
+    "provider": "compatible", // or "subscription"
+    "endpoint": "http://localhost:8000/v1",
+    "model": "qwen2.5",
+  },
+}
 ```
 
 Use `mediaDirs` when serving multiple media roots:

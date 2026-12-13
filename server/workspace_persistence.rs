@@ -607,7 +607,6 @@ fn window_target(window: &Value) -> Option<&str> {
                     .as_str()
                     .filter(|path| !path.is_empty())
             }),
-        Some("hermes") => None,
         _ => window["initialState"]["viewing"]
             .as_str()
             .or_else(|| window["initialState"]["playing"].as_str())
@@ -617,7 +616,7 @@ fn window_target(window: &Value) -> Option<&str> {
 }
 
 fn mutable_local_window(window: &Value) -> bool {
-    window["source"]["kind"].as_str() == Some("local") && window["type"].as_str() != Some("hermes")
+    window["source"]["kind"].as_str() == Some("local")
 }
 
 fn repair_focus(snapshot: &mut Value) {
@@ -726,9 +725,7 @@ fn clear_canvas_maximized_window(snapshot: &mut Value, ids: &[String]) {
 pub(crate) fn rewrite_snapshot_paths(snapshot: &mut Value, old_path: &str, new_path: &str) {
     if let Some(windows) = snapshot["windows"].as_array_mut() {
         for window in windows {
-            if window["source"]["kind"].as_str() != Some("local")
-                || window["type"].as_str() == Some("hermes")
-            {
+            if window["source"]["kind"].as_str() != Some("local") {
                 continue;
             }
             if let Some(icon_path) = window.get_mut("iconPath") {

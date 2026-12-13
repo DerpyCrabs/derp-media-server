@@ -7,8 +7,6 @@ mod error;
 mod file_jobs;
 mod file_mutation;
 mod file_search;
-mod hermes;
-mod hermes_process;
 mod html;
 mod image_variants;
 mod logical_path;

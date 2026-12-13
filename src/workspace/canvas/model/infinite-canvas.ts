@@ -7,7 +7,7 @@ export const CANVAS_MIN_WINDOW_HEIGHT = 224
 
 export type CanvasRect = { x: number; y: number; width: number; height: number }
 export type CanvasCamera = { x: number; y: number; zoom: number }
-export type CanvasWindowType = 'browser' | 'viewer' | 'hermes'
+export type CanvasWindowType = 'browser' | 'viewer'
 export type CanvasWindowSizeKey =
   | CanvasWindowType
   | 'viewer-audio'

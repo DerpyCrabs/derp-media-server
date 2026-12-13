@@ -1,9 +1,5 @@
-import { Effect } from 'effect'
 import { describe, expect, test } from 'bun:test'
-import {
-  closeWorkspaceWindows,
-  confirmWorkspaceWindowsSequentially,
-} from '@/workspace/model/workspace-close'
+import { closeWorkspaceWindows } from '@/workspace/model/workspace-close'
 import type { PersistedWorkspaceState } from '@/workspace/model/workspace'
 import type { WindowDefinition as WorkspaceWindowDefinition } from '@/lib/models/window-model'
 
@@ -54,22 +50,6 @@ describe('workspace close transaction', () => {
     expect(result.state.activeTabMap).toEqual({})
     expect(result.state.tabGroupSplits).toBeUndefined()
     expect(result.state.canvas?.maximizedWindowId).toBeNull()
-  })
-
-  test('stops confirmations after first cancellation', async () => {
-    const calls: string[] = []
-    const windows = [window('one'), window('two'), window('three')]
-    const allowed = await Effect.runPromise(
-      confirmWorkspaceWindowsSequentially(windows, () =>
-        Effect.sync(() => {
-          calls.push(windows[calls.length]!.id)
-          return calls.length < 2
-        }),
-      ),
-    )
-
-    expect(allowed).toBe(false)
-    expect(calls).toEqual(['one', 'two'])
   })
 
   test('applies confirmed removals to latest state without losing concurrent windows', () => {

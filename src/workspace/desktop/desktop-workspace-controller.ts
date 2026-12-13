@@ -1,12 +1,9 @@
 import { createClosedWindowHistory } from '@/workspace/shared/closed-window-history'
 import { reopenWorkspaceWindows } from '@/workspace/model/workspace-reopen'
 import { desktopWindowGroups, type DesktopWindowGroupModel } from './desktop-window-groups'
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 import { modelOwner } from 'effectweb'
-import { apiSchemaEffect } from '@/lib/api/client'
-import { virtualOpenTargetSchema } from '@/lib/files/file-schemas'
 import { projectionSource, shareValue } from 'effectweb/advanced'
-import { randomId } from '@/lib/random-id'
 import type { FileItem } from '@/lib/files/types'
 import { MediaType } from '@/lib/files/types'
 import { getMediaType } from '@/lib/media/media-utils'
@@ -32,7 +29,6 @@ import { DEFAULT_WORKSPACE_SOURCE, resolveNewTabAnchorWindowId } from '@/workspa
 import { rememberVideoIntrinsics } from '@/lib/media/video-intrinsics'
 import { viewerBoundsForVideoOpen } from '@/workspace/model/workspace-video-bounds'
 import { workspaceLayoutPreferences } from '@/workspace/model/workspace-preferred-snap-store'
-import { getFileOpenTarget } from '@/workspace/shared/file-open-target'
 import { pickWorkspaceWindowAtClientPoint } from './workspace-file-open-target-picker'
 import {
   EMPTY_FILE_ICON_CONTEXT,
@@ -57,13 +53,10 @@ import {
 } from '../tabs/tab-group-ops'
 import { defaultPersistedState } from '../shared/workspace-page-persistence'
 import { fileSearchResultToFileItem, type FileSearchResult } from '@/lib/files/file-search'
-import { isHermesOpenTarget, type HermesOpenTarget } from '@/features/hermes/hermes-open-target'
-import { HermesSessions } from '@/features/hermes/hermes-session-store'
 import { createFilesystemPlaybackItem, playbackPathMatches } from '@/features/playback/items'
 import { getPlaybackSession, playbackSource } from '@/features/playback/PlaybackProvider'
 import { rollbackWorkspaceTransferGeometry } from '@/workspace/model/workspace-transfer'
 import { createCrossWorkspaceTransferController } from '@/workspace/shared/cross-workspace-transfer-controller'
-import { confirmWorkspaceWindowsSequentially } from '@/workspace/model/workspace-close'
 import { createWorkspaceLifecycleCommands } from '../shared/workspace-lifecycle-commands'
 import { startPointerGesture } from '@/lib/ui/start-pointer-gesture'
 import { WorkspaceDocumentCommands } from '@/workspace/model/workspace-document-commands'
@@ -78,7 +71,6 @@ import { showAppAlertEffect } from '@/lib/ui/app-dialog'
 import type { WorkspaceWindowActions } from '@/workspace/shared/workspace-window-actions'
 const actionSlot = 'workspace-user-action'
 const pinnedOpenSlot = 'workspace-pinned-open'
-const pinnedTargetSchema = Schema.Struct({ openTarget: virtualOpenTargetSchema })
 function activateDesktopTabState(
   state: PersistedWorkspaceState,
   groupId: string,
@@ -389,17 +381,6 @@ export function createDesktopController(props: { session: WorkspaceSession }) {
     ifEditable(() => openViewerFromBrowser(windowId, file))
   const editableOpenReaderFromBrowser = (windowId: string, file: FileItem) =>
     ifEditable(() => openReaderFromBrowser(windowId, file))
-  const editableOpenHermesFromBrowser = (
-    windowId: string,
-    file: FileItem,
-    target: HermesOpenTarget,
-  ) => ifEditable(() => openHermesFromBrowser(windowId, file, target))
-  const editableBindHermesSession = (windowId: string, sessionId: string) =>
-    ifEditable(() => bindHermesSession(windowId, sessionId))
-  const editableOpenHermesBranch = (windowId: string, sessionId: string, title: string) =>
-    ifEditable(() => openHermesBranch(windowId, sessionId, title))
-  const editableRenameHermesWindow = (windowId: string, title: string) =>
-    ifEditable(() => renameHermesWindow(windowId, title))
   const editableOpenInNewTabInSameWindow = (
     windowId: string,
     file: { path: string; isDirectory: boolean; isVirtual?: boolean },
@@ -433,9 +414,7 @@ export function createDesktopController(props: { session: WorkspaceSession }) {
       navigate: editableNavigateDir,
       openViewer: editableOpenViewerFromBrowser,
       openReader: editableOpenReaderFromBrowser,
-      openVirtual: (windowId, file, target) => {
-        if (isHermesOpenTarget(target)) editableOpenHermesFromBrowser(windowId, file, target)
-      },
+      openVirtual: () => {},
       addToTaskbar: (windowId, file) => {
         const source = workspace()?.windows.find((item) => item.id === windowId)?.source
         if (source) editableAddPinnedItem(file, source)
@@ -456,11 +435,6 @@ export function createDesktopController(props: { session: WorkspaceSession }) {
       videoMetadata: editableResizeViewerWindowForVideoMetadata,
       dismissListenOnly: (windowId) =>
         editableCloseTab(windowId, { ignoreTabPinForListenOnlyDismiss: true }),
-    },
-    hermes: {
-      sessionCreated: editableBindHermesSession,
-      branchCreated: editableOpenHermesBranch,
-      titleChanged: editableRenameHermesWindow,
     },
   }
   const editableHandleWorkspaceTilingPick = (windowId: string, span: AssistGridSpan) =>
@@ -522,22 +496,17 @@ export function createDesktopController(props: { session: WorkspaceSession }) {
     playbackSession.dispatch({ type: 'stop' })
   }
   function closeWindow(windowId: string) {
-    return Effect.gen(function* () {
+    return Effect.sync(() => {
       const initial = workspace()
       if (!initial) return
       const target = initial.windows.find((window) => window.id === windowId)
       const groupId = target ? groupIdForWindow(target) : windowId
-      const candidates = initial.windows.filter((window) => groupIdForWindow(window) === groupId)
-      if (!(yield* confirmWorkspaceWindowsSequentially(candidates, HermesSessions.canClose))) return
-      const removed: typeof candidates = []
       setWorkspace((current) => {
         if (!current) return current
         const result = WorkspaceDocumentCommands.closeGroups(current, new Set([groupId]))
         closedWindows.record(workspaceId(), current, result.removed)
-        removed.push(...result.removed)
         return result.state
       })
-      for (const window of removed) HermesSessions.discardDraft(window.hermes)
     })
   }
   function activateTab(groupId: string, tabId: string) {
@@ -547,21 +516,18 @@ export function createDesktopController(props: { session: WorkspaceSession }) {
     })
   }
   function closeTab(tabId: string, opts?: { ignoreTabPinForListenOnlyDismiss?: boolean }) {
-    return Effect.gen(function* () {
+    return Effect.sync(() => {
       const current = workspace()
       const currentTab = current?.windows.find((window) => window.id === tabId)
-      if (!currentTab || !(yield* HermesSessions.canClose(currentTab.hermes))) return
-      const removed: WorkspaceWindowDefinition[] = []
+      if (!currentTab) return
       setWorkspace((prev) => {
         if (!prev) return prev
         const result = WorkspaceDocumentCommands.closeTab(prev, tabId, {
           ignorePin: opts?.ignoreTabPinForListenOnlyDismiss,
         })
         closedWindows.record(workspaceId(), prev, result.removed)
-        removed.push(...result.removed)
         return result.state
       })
-      for (const window of removed) HermesSessions.discardDraft(window.hermes)
     })
   }
   function toggleTabPinned(tabId: string) {
@@ -865,23 +831,6 @@ export function createDesktopController(props: { session: WorkspaceSession }) {
     data: FileDragData,
     insertIndex?: number,
   ) {
-    if (data.virtualOpenTarget && isHermesOpenTarget(data.virtualOpenTarget)) {
-      openHermesFromBrowser(
-        targetLeaderWindowId,
-        {
-          path: data.path,
-          name: data.path.split('/').at(-1) ?? 'Hermes session',
-          isDirectory: false,
-          isVirtual: true,
-          size: 0,
-          type: MediaType.OTHER,
-          extension: '',
-        },
-        data.virtualOpenTarget,
-        true,
-      )
-      return
-    }
     const source: WorkspaceSource = DEFAULT_WORKSPACE_SOURCE
     const dir = data.isDirectory ? '' : data.path.split(/[/\\]/).slice(0, -1).join('/')
     setWorkspace((prev) =>
@@ -967,67 +916,6 @@ export function createDesktopController(props: { session: WorkspaceSession }) {
       return
     }
     openViewer(windowId, file, winDef.source)
-  }
-  function openHermesFromBrowser(
-    windowId: string,
-    file: FileItem,
-    target: HermesOpenTarget,
-    forceTab = false,
-  ) {
-    openDesktopWindow({
-      reuseExisting: true,
-      intent: (current) => {
-        const sourceWindow = current.windows.find((window) => window.id === windowId)
-        const attachToTab = !!sourceWindow && (forceTab || getFileOpenTarget() === 'new-tab')
-        return {
-          kind: 'hermes',
-          file,
-          target,
-          draftId: target.type === 'hermesDraft' ? randomId() : undefined,
-          source: sourceWindow?.source ?? browserSource(),
-          openedFromWindowId: sourceWindow?.id,
-          tabGroupId: attachToTab ? groupIdForWindow(sourceWindow) : null,
-        }
-      },
-      placement: (current, intent) => {
-        const sourceWindow = intent.openedFromWindowId
-          ? current.windows.find((window) => window.id === intent.openedFromWindowId)
-          : undefined
-        return intent.tabGroupId && sourceWindow?.layout
-          ? { ...sourceWindow.layout, minimized: false }
-          : createWindowLayout(
-              undefined,
-              createDefaultBounds(current.windows.length, 'viewer'),
-              maxWorkspaceWindowZ(current.windows) + 1,
-            )
-      },
-    })
-  }
-  function bindHermesSession(windowId: string, sessionId: string) {
-    setWorkspace((prev) =>
-      prev ? WorkspaceDocumentCommands.bindHermesSession(prev, windowId, sessionId) : prev,
-    )
-  }
-  function openHermesBranch(windowId: string, sessionId: string, title: string) {
-    openHermesFromBrowser(
-      windowId,
-      {
-        name: title,
-        path: `Hermes Sessions/session/${sessionId}`,
-        type: MediaType.OTHER,
-        size: 0,
-        extension: '',
-        isDirectory: false,
-        isVirtual: true,
-      },
-      { provider: 'hermes', type: 'hermesSession', sessionId, readOnly: false },
-      true,
-    )
-  }
-  function renameHermesWindow(windowId: string, title: string) {
-    setWorkspace((current) =>
-      current ? WorkspaceDocumentCommands.renameWindow(current, windowId, title) : current,
-    )
   }
   function openInSplitViewFromBrowserPane(windowId: string, file: FileItem) {
     const w = workspace()
@@ -1159,27 +1047,8 @@ export function createDesktopController(props: { session: WorkspaceSession }) {
     owner.run(pinnedOpenSlot, selectPinnedEffect(pin), 'replace')
   }
   const selectPinnedEffect = (pin: PinnedTaskbarItem) =>
-    Effect.gen(function* () {
-      if (pin.isVirtual) {
-        const { openTarget: target } = yield* apiSchemaEffect(
-          pinnedTargetSchema,
-          `/api/virtual-directory/open?path=${encodeURIComponent(pin.path)}`,
-        )
-        if (!isHermesOpenTarget(target)) return
-        if (target) {
-          const synthetic: FileItem = {
-            path: pin.path,
-            name: pin.title,
-            isDirectory: false,
-            isVirtual: true,
-            size: 0,
-            type: MediaType.OTHER,
-            extension: '',
-          }
-          openHermesFromBrowser(workspace()?.activeWindowId ?? '', synthetic, target)
-        }
-        return
-      }
+    Effect.sync(() => {
+      if (pin.isVirtual) return
       if (pin.isDirectory) {
         openBrowser({ source: pin.source, initialState: { dir: pin.path } })
         return

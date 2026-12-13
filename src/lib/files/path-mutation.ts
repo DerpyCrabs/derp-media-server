@@ -61,7 +61,7 @@ function authoritativeWindowPath(window: WindowDefinition): string | null | unde
 }
 
 function moveWindow(window: WindowDefinition, oldPath: string, newPath: string): WindowDefinition {
-  if (window.source.kind !== 'local' || window.type === 'hermes') return window
+  if (window.source.kind !== 'local') return window
   let changed = false
   const initialState = { ...window.initialState }
   for (const key of ['dir', 'viewing', 'playing'] as const) {
@@ -90,7 +90,7 @@ function clearRemovedSecondaryPaths(
   window: WindowDefinition,
   removedPath: string,
 ): WindowDefinition {
-  if (window.source.kind !== 'local' || window.type === 'hermes') return window
+  if (window.source.kind !== 'local') return window
   let changed = false
   const initialState = { ...window.initialState }
   for (const key of ['dir', 'viewing', 'playing'] as const) {
@@ -120,7 +120,7 @@ export function applyWindowPathMutation(
   mutation: PathMutation,
 ): WindowDefinition | null {
   if (mutation.type === 'path-moved') return moveWindow(window, mutation.oldPath, mutation.newPath)
-  if (window.source.kind !== 'local' || window.type === 'hermes') return window
+  if (window.source.kind !== 'local') return window
   const authoritativePath = authoritativeWindowPath(window)
   const shouldRemove =
     authoritativePath === undefined

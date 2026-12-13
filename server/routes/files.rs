@@ -92,13 +92,6 @@ async fn list(
             list_for_browser(&state, &query.dir, query.offset).await?,
         ));
     }
-    if query.dir == crate::virtual_directory::HERMES_ROOT
-        || query
-            .dir
-            .starts_with(&format!("{}/", crate::virtual_directory::HERMES_ROOT))
-    {
-        return Err(AppError::not_found("Directory not found"));
-    }
     let files = list_items_async(&state, &query.dir).await?;
     let directory = crate::virtual_directory::is_builtin_path(&query.dir).then(|| {
         json!({"provider":"builtin","kind":"collection","path":query.dir,"capabilities":[],
@@ -109,89 +102,14 @@ async fn list(
     ))
 }
 
-pub(crate) async fn list_for_browser(state: &Shared, dir: &str, offset: usize) -> AppResult<Value> {
-    if dir == crate::virtual_directory::HERMES_ROOT
-        || dir.starts_with(&format!("{}/", crate::virtual_directory::HERMES_ROOT))
-    {
-        return serde_json::to_value(
-            crate::virtual_directory::list_hermes(state, dir, offset).await?,
-        )
-        .map_err(|error| AppError::internal(error.to_string()));
-    }
-
-    let mut files = list_items_async(state, dir).await?;
-    let mut entries = serde_json::Map::new();
-    if dir.is_empty() && state.hermes.is_some() {
-        let path = crate::virtual_directory::HERMES_ROOT.to_string();
-        files.push(media::FileItem {
-            name: path.clone(),
-            path: path.clone(),
-            media_type: "folder".into(),
-            size: 0,
-            created_date: None,
-            extension: String::new(),
-            is_executable: false,
-            is_directory: true,
-            is_virtual: Some(true),
-            view_count: None,
-            thumbnail_generated: None,
-            version: None,
-        });
-        entries.insert(
-            path,
-            json!({"provider":"hermes","kind":"root","capabilities":["open"],
-                "appearance":{"icon":"agent-directory","tone":"violet"}}),
-        );
-    }
+pub(crate) async fn list_for_browser(state: &Shared, dir: &str, _offset: usize) -> AppResult<Value> {
+    let files = list_items_async(state, dir).await?;
+    let entries = serde_json::Map::new();
     let directory = crate::virtual_directory::is_builtin_path(dir).then(|| {
         json!({"provider":"builtin","kind":"collection","path":dir,"capabilities":[],
             "offset":0,"pageSize":files.len(),"total":files.len()})
     });
     Ok(json!({"files":files,"virtualEntries":entries,"virtualDirectory":directory}))
-}
-
-async fn virtual_action(
-    State(state): State<Shared>,
-    Json(body): Json<crate::virtual_directory::ActionBody>,
-) -> AppResult<Json<Value>> {
-    Ok(Json(crate::virtual_directory::action(&state, body).await?))
-}
-
-async fn virtual_open(
-    State(state): State<Shared>,
-    Query(query): Query<VirtualPathQuery>,
-) -> AppResult<Json<Value>> {
-    Ok(Json(
-        crate::virtual_directory::session_detail(&state, &query.path).await?,
-    ))
-}
-
-async fn virtual_export(
-    State(state): State<Shared>,
-    Query(query): Query<VirtualPathQuery>,
-) -> AppResult<Json<Value>> {
-    let id = crate::virtual_directory::session_id_from_path(&query.path)?;
-    let hub = state
-        .hermes
-        .as_ref()
-        .ok_or_else(|| AppError::not_found("Hermes integration is disabled"))?;
-    let query = hub
-        .profile()
-        .map(|profile| vec![("profile", profile.to_string())])
-        .unwrap_or_default();
-    let path = crate::hermes::session_api_path(id, "/export")?;
-    Ok(Json(hub.get(&path, &query).await?))
-}
-
-async fn virtual_fs(
-    State(state): State<Shared>,
-    Query(query): Query<VirtualPathQuery>,
-) -> AppResult<Json<Value>> {
-    let hub = state
-        .hermes
-        .as_ref()
-        .ok_or_else(|| AppError::not_found("Hermes integration is disabled"))?;
-    Ok(Json(hub.get("api/fs/list", &[("path", query.path)]).await?))
 }
 
 pub(crate) async fn list_items_async(state: &Shared, dir: &str) -> AppResult<Vec<media::FileItem>> {
@@ -686,10 +604,6 @@ pub fn router() -> Router<Shared> {
             post(upload).layer(DefaultBodyLimit::max(10_000_000_000usize)),
         )
         .route("/api/files/download", get(download))
-        .route("/api/virtual-directory/action", post(virtual_action))
-        .route("/api/virtual-directory/open", get(virtual_open))
-        .route("/api/virtual-directory/export", get(virtual_export))
-        .route("/api/virtual-directory/fs", get(virtual_fs))
 }
 
 #[cfg(test)]

@@ -9,7 +9,6 @@ import {
   asFile,
 } from '@/features/media-ai/recommendation-model'
 import { musicHomeSchema, indexingStatusSchema } from '@/features/music/schemas'
-import { eventFrameSchema, modelOptionsSchema } from '@/features/hermes/hermes-api'
 
 const book = {
   name: 'Book.pdf',
@@ -114,21 +113,5 @@ test('music home validates nested genre views and indexing progress variants', (
       enabled: true,
       progress: { phase: 'processing', completed: 'bad', total: 2 },
     })._tag,
-  ).toBe('Failure')
-})
-
-test('Hermes event envelopes reject malformed payloads while preserving unknown tool fields', () => {
-  const event = {
-    type: 'tool.start',
-    durable_session_id: 'session',
-    payload: { name: 'future.tool', args: { newField: true } },
-  }
-  const decoded = Schema.decodeUnknownSync(eventFrameSchema)({ params: event })
-  expect('params' in decoded && decoded.params.payload?.args).toEqual({ newField: true })
-  expect(Schema.decodeUnknownExit(eventFrameSchema)({ ...event, payload: 'invalid' })._tag).toBe(
-    'Failure',
-  )
-  expect(
-    Schema.decodeUnknownExit(modelOptionsSchema)({ providers: [{ models: [123] }] })._tag,
   ).toBe('Failure')
 })

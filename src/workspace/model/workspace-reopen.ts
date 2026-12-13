@@ -17,7 +17,7 @@ export function captureClosedWindows(
   before: PersistedWorkspaceState,
   removed: readonly WindowDefinition[],
 ): ClosedWorkspaceWindows | null {
-  const windows = removed.filter((window) => window.type !== 'hermes' || window.hermes?.sessionId)
+  const windows = removed
   if (!windows.length) return null
   const groups = [...new Set(windows.map(groupIdForWindow))].map((group) => ({
     ids: tabsInGroup(before.windows, group).map((window) => window.id),

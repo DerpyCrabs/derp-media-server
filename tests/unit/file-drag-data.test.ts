@@ -42,8 +42,8 @@ describe('file drag data', () => {
       isDirectory: false,
       sourceKind: 'local',
       virtualOpenTarget: {
-        provider: 'hermes',
-        type: 'hermesSession',
+        provider: 'virtual',
+        type: 'virtualSession',
         sessionId: 'durable-1',
         readOnly: false,
       },

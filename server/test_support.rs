@@ -4,7 +4,6 @@ use crate::{
     state_db,
 };
 use std::{
-    collections::{HashMap, HashSet},
     path::PathBuf,
     sync::Arc,
 };
@@ -43,8 +42,8 @@ impl TestApp {
             },
             image_optimization: Default::default(),
             playback: Default::default(),
-            hermes: None,
             media_ai: Default::default(),
+            reader_ai: None,
             music: Default::default(),
         };
         state_db::initialize(&config).unwrap();
@@ -57,7 +56,6 @@ impl TestApp {
             client: reqwest::Client::new(),
             events: tokio::sync::broadcast::channel(16).0,
             admin_events: tokio::sync::broadcast::channel(16).0,
-            hermes_events: tokio::sync::broadcast::channel(16).0,
             database: database.clone(),
             settings: crate::settings_persistence::SettingsRepository::from_config(&config),
             stats: crate::stats_persistence::StatsRepository::from_config(&config),
@@ -76,12 +74,8 @@ impl TestApp {
                 config.roots.clone(),
                     config.named_roots(),
             ),
-            hermes: None,
-            hermes_project_operations: Mutex::new(()),
             file_mutations: Mutex::new(()),
             playback: crate::video_playback::PlaybackRuntime::new(&config),
-            hermes_runtime_ids: Mutex::new(HashMap::new()),
-            hermes_active_ids: Mutex::new(HashSet::new()),
             config,
         });
         Self {

@@ -17,7 +17,7 @@ bun run desktop -- /absolute/path/to/library/book.pdf
 
 `bun run desktop` builds the Qt shell with CMake; it does not rebuild or start the server. `bun run dev` also serves the desktop page. Every CLI file/directory argument opens a new native window, including repeated paths. Relative paths and local `file://` URIs are accepted. Use `--` before filenames starting with a dash. No arguments opens the library; `--tray` starts without a visible window. The tray's New browser window action always opens a new window. Close closes a window; Ctrl+Shift+T or the tray’s Reopen closed window action reopens it. Quit flushes documents and exits the resident process.
 
-Derp Files opens your home directory when launched without a path, including new windows opened with Ctrl+N. If the server cannot access your home directory, it opens the library root. In whole-computer mode, the filesystem lives under Files, alongside Favorites and Hermes Sessions.
+Derp Files opens your home directory when launched without a path, including new windows opened with Ctrl+N. If the server cannot access your home directory, it opens the library root. In whole-computer mode, the filesystem lives under Files, alongside Favorites.
 
 ## Separate applications
 

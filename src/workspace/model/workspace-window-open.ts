@@ -2,7 +2,6 @@ import { isVirtualFolderPath } from '@/lib/files/constants'
 import { directoryTitle } from '@/lib/files/directory-title'
 import { fileNameFromPath, parentPath } from '@/lib/files/path-utils'
 import { MediaType, type FileItem } from '@/lib/files/types'
-import type { HermesOpenTarget } from '@/features/hermes/hermes-open-target'
 import type {
   WindowDefinition as WorkspaceWindowDefinition,
   WindowLayout as WorkspaceWindowLayout,
@@ -35,18 +34,10 @@ export type WorkspaceReaderOpenIntent = WorkspaceOpenIdentity & {
   dir?: string | null
 }
 
-export type WorkspaceHermesOpenIntent = WorkspaceOpenIdentity & {
-  kind: 'hermes'
-  file: FileItem
-  target: HermesOpenTarget
-  draftId?: string
-}
-
 export type WorkspaceWindowOpenIntent =
   | WorkspaceBrowserOpenIntent
   | WorkspaceViewerOpenIntent
   | WorkspaceReaderOpenIntent
-  | WorkspaceHermesOpenIntent
 
 export type WorkspaceWindowOpenPlan =
   | { kind: 'existing'; windowId: string }
@@ -66,13 +57,6 @@ function existingWindowForIntent(
   windows: readonly WorkspaceWindowDefinition[],
   intent: WorkspaceWindowOpenIntent,
 ): WorkspaceWindowDefinition | undefined {
-  if (intent.kind === 'hermes') {
-    if (!intent.target.sessionId) return undefined
-    return windows.find(
-      (window) => window.type === 'hermes' && window.hermes?.sessionId === intent.target.sessionId,
-    )
-  }
-
   if (intent.kind === 'browser') {
     return windows.find(
       (window) =>
@@ -123,27 +107,6 @@ export function createWorkspaceWindowDefinition(options: {
       iconType: MediaType.FOLDER,
       iconIsVirtual: isVirtualFolderPath(intent.dir),
       initialState: intent.dir ? { dir: intent.dir } : {},
-    }
-  }
-
-  if (intent.kind === 'hermes') {
-    return {
-      ...shared,
-      type: 'hermes',
-      title:
-        intent.target.type === 'hermesDraft'
-          ? 'New Hermes session'
-          : intent.file.name || 'Hermes session',
-      iconPath: intent.file.path,
-      iconType: MediaType.OTHER,
-      iconIsVirtual: true,
-      initialState: {},
-      hermes: {
-        sessionId: intent.target.sessionId,
-        draftId: intent.target.type === 'hermesDraft' ? intent.draftId : undefined,
-        cwd: intent.target.projectPath,
-        readOnly: intent.target.readOnly,
-      },
     }
   }
 

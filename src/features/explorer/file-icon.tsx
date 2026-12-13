@@ -343,12 +343,7 @@ export function windowIcon(
     const { cls, sz, sw } = sizeProps(size)
     return <BookOpen class={`${cls} text-orange-500`} size={sz} stroke-width={sw} />
   }
-  const virtualAppearance = virtualAppearanceForPath(
-    tab.iconPath ??
-      (tab.type === 'hermes'
-        ? `Hermes Sessions/session/${tab.hermes?.sessionId ?? tab.hermes?.draftId ?? 'draft'}`
-        : ''),
-  )
+  const virtualAppearance = virtualAppearanceForPath(tab.iconPath ?? '')
   if (virtualAppearance) return virtualAppearanceIcon(virtualAppearance, size)
   const iconType = tab.iconType ?? (tab.type === 'browser' ? MediaType.FOLDER : MediaType.OTHER)
   const iconPath = tab.iconPath ?? (tab.type === 'browser' ? (tab.initialState.dir ?? '') : '')
@@ -372,12 +367,7 @@ export function taskbarWindowIcon(
     const { cls, sz, sw } = sizeProps(size)
     return <BookOpen class={`${cls} text-orange-500`} size={sz} stroke-width={sw} />
   }
-  const virtualAppearance = virtualAppearanceForPath(
-    tab.iconPath ??
-      (tab.type === 'hermes'
-        ? `Hermes Sessions/session/${tab.hermes?.sessionId ?? tab.hermes?.draftId ?? 'draft'}`
-        : ''),
-  )
+  const virtualAppearance = virtualAppearanceForPath(tab.iconPath ?? '')
   if (virtualAppearance) return virtualAppearanceIcon(virtualAppearance, size)
   const path =
     tab.iconPath ??

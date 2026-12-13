@@ -1,11 +1,9 @@
 import { createClosedWindowHistory } from '@/workspace/shared/closed-window-history'
 import { reopenWorkspaceWindows } from '@/workspace/model/workspace-reopen'
-import { Effect, Schema } from 'effect'
+import { Effect } from 'effect'
 import { mapSource, modelOwner } from 'effectweb'
-import { apiSchemaEffect, postEffect } from '@/lib/api/client'
-import { virtualOpenTargetSchema } from '@/lib/files/file-schemas'
+import { postEffect } from '@/lib/api/client'
 import { projectionSource, shareValue } from 'effectweb/advanced'
-import { randomId } from '@/lib/random-id'
 import {
   getFileDragData,
   hasFileDragData,
@@ -32,8 +30,6 @@ import { getMediaTypeFromPath } from '@/lib/media/media-utils'
 import { MediaType, type FileItem } from '@/lib/files/types'
 import { fileNameFromPath } from '@/lib/files/path-utils'
 import type { WindowSource, WindowDefinition } from '@/lib/models/window-model'
-import { isHermesOpenTarget, type HermesOpenTarget } from '@/features/hermes/hermes-open-target'
-import { HermesSessions } from '@/features/hermes/hermes-session-store'
 import { canvasEdgeAutoPanVelocity } from './canvas-edge-auto-pan'
 import { cameraForCanvasBounds } from './model/canvas-camera'
 import { createCanvasPanController } from './create-canvas-pan-controller'
@@ -58,7 +54,6 @@ import { createWorkspaceLifecycleCommands } from '@/workspace/shared/workspace-l
 import type { WorkspaceWindowActions } from '@/workspace/shared/workspace-window-actions'
 import { rollbackWorkspaceTransferGeometry } from '@/workspace/model/workspace-transfer'
 import { createCrossWorkspaceTransferController } from '@/workspace/shared/cross-workspace-transfer-controller'
-import { confirmWorkspaceWindowsSequentially } from '@/workspace/model/workspace-close'
 import { createWorkspacePageServerData } from '@/workspace/shared/workspace-page-server-data'
 import {
   workspaceDocumentSource,
@@ -77,11 +72,9 @@ import {
 const actionSlot = 'workspace-user-action'
 const pinnedOpenSlot = 'workspace-pinned-open'
 const createNoteSlot = 'canvas-create-note'
-const pinnedTargetSchema = Schema.Struct({ openTarget: virtualOpenTargetSchema })
 const DEFAULT_WINDOW_SIZE: Record<CanvasWindowSizeKey, CanvasWindowSize> = {
   browser: { width: 640, height: 480 },
   viewer: { width: 640, height: 480 },
-  hermes: { width: 640, height: 480 },
   'viewer-audio': { width: 576, height: 288 },
   'viewer-video': { width: 800, height: 480 },
   'viewer-image': { width: 640, height: 480 },
@@ -108,12 +101,6 @@ export function canvasWindowDetails(definition: WindowDefinition): {
   kind: string
   path: string | null
 } {
-  if (definition.type === 'hermes') {
-    return {
-      kind: definition.hermes?.readOnly ? 'Hermes session · Read only' : 'Hermes session',
-      path: definition.hermes?.cwd ?? null,
-    }
-  }
   const path = definition.initialState.viewing ?? definition.initialState.dir ?? null
   if (definition.type === 'browser') {
     return {
@@ -618,13 +605,11 @@ export function createCanvasController(props: { session: WorkspaceSession }) {
         return
       }
       const data = getFileDragData(transfer)
-      const sizeKey = data?.virtualOpenTarget
-        ? 'hermes'
-        : isDirectoryFileDragData(transfer)
-          ? 'browser'
-          : data
-            ? mediaWindowSizeKey(getMediaTypeFromPath(data.path))
-            : 'viewer'
+      const sizeKey = isDirectoryFileDragData(transfer)
+        ? 'browser'
+        : data
+          ? mediaWindowSizeKey(getMediaTypeFromPath(data.path))
+          : 'viewer'
       setFileDropPreview(
         fileWindowPlacement(screenToWorld(event.clientX, event.clientY), state(), sizeKey),
       )
@@ -932,31 +917,8 @@ export function createCanvasController(props: { session: WorkspaceSession }) {
   const selectCanvasPinned = (pin: PinnedTaskbarItem) =>
     local.run(
       pinnedOpenSlot,
-      Effect.gen(function* () {
-        if (pin.isVirtual) {
-          const { openTarget: target } = yield* apiSchemaEffect(
-            pinnedTargetSchema,
-            `/api/virtual-directory/open?path=${encodeURIComponent(pin.path)}`,
-          )
-          if (!isHermesOpenTarget(target)) return
-          if (!target) return
-          addHermesWindow(
-            {
-              name: pin.title,
-              path: pin.path,
-              isDirectory: false,
-              isVirtual: true,
-              size: 0,
-              type: MediaType.OTHER,
-              extension: '',
-            },
-            target,
-            viewportCenterWorld(),
-            undefined,
-            pin.source,
-          )
-          return
-        }
+      Effect.sync(() => {
+        if (pin.isVirtual) return
         const type = pin.isDirectory ? MediaType.FOLDER : getMediaTypeFromPath(pin.path)
         if (type === MediaType.VIDEO || type === MediaType.AUDIO) return
         addFileWindow(
@@ -1106,108 +1068,6 @@ export function createCanvasController(props: { session: WorkspaceSession }) {
     )
     if (createdId) scheduleEnsureWindowsVisible([sourceWindowId, createdId])
   }
-  function openHermesFromBrowser(sourceWindowId: string, file: FileItem, target: HermesOpenTarget) {
-    const source = state().windows.find((window) => window.id === sourceWindowId)
-    if (!source) return
-    const sourceBounds = source.bounds
-    addHermesWindow(
-      file,
-      target,
-      { x: sourceBounds.x + sourceBounds.width + CANVAS_GRID_SIZE, y: sourceBounds.y },
-      undefined,
-      definitionFor(source).source,
-      sourceWindowId,
-    )
-  }
-  function addHermesWindow(
-    file: FileItem,
-    target: HermesOpenTarget,
-    point: { x: number; y: number },
-    requestedBounds?: CanvasRect,
-    source: WindowSource = DEFAULT_WORKSPACE_SOURCE,
-    openedFromWindowId?: string,
-  ) {
-    const initial = workspaceSnapshot()
-    if (!initial) return ''
-    const intent: WorkspaceWindowOpenIntent = {
-      kind: 'hermes',
-      file,
-      target,
-      draftId: target.type === 'hermesDraft' ? randomId() : undefined,
-      source,
-      openedFromWindowId,
-    }
-    const initialPlan = planWorkspaceWindowOpen({
-      windows: initial.windows,
-      id: workspaceWindowId(initial.nextWindowId),
-      reuseExisting: true,
-      intent,
-    })
-    if (initialPlan.kind === 'existing') {
-      focusWindow(initialPlan.windowId)
-      return initialPlan.windowId
-    }
-    let createdId = ''
-    const anchorId = canvasSelection.focusedId()
-    setWorkspaceSnapshot((workspace) => {
-      if (!workspace) return workspace
-      const current = canvasViewFromWorkspace(workspace)
-      const id = workspaceWindowId(workspace.nextWindowId)
-      createdId = id
-      const worldBounds = fileWindowPlacement(point, current, 'hermes').bounds
-      const bounds = requestedBounds ?? worldBounds
-      const plan = planWorkspaceWindowOpen({
-        windows: workspace.windows,
-        id,
-        reuseExisting: false,
-        intent,
-        layout: { bounds, zIndex: current.nextZIndex },
-      })
-      if (plan.kind !== 'create') return workspace
-      const definition = plan.definition
-      const canvasWindow: CanvasWindow = { id, bounds, zIndex: current.nextZIndex }
-      const nextView = {
-        ...current,
-        windows: [...current.windows, canvasWindow],
-        maximizedWindowId: null,
-        nextItemId: workspace.nextWindowId + 1,
-        nextZIndex: current.nextZIndex + 1,
-      }
-      return applyCanvasGeometryToWorkspace(nextView, {
-        ...workspace,
-        workspaceType: 'canvas',
-        windows: [...workspace.windows, definition],
-        activeWindowId: id,
-        nextWindowId: nextView.nextItemId,
-      })
-    })
-    if (createdId) {
-      canvasSelection.replace(createdId)
-      scheduleEnsureWindowsVisible(anchorId ? [anchorId, createdId] : [createdId])
-    }
-    return createdId
-  }
-  function addBlankHermesWindow(point = viewportCenterWorld()) {
-    return addHermesWindow(
-      {
-        name: 'New AI chat',
-        path: 'Hermes Sessions/draft',
-        type: MediaType.OTHER,
-        size: 0,
-        extension: '',
-        isDirectory: false,
-        isVirtual: true,
-      },
-      { provider: 'hermes', type: 'hermesDraft', readOnly: false },
-      point,
-    )
-  }
-  function bindHermesSession(windowId: string, sessionId: string) {
-    if (readOnlyMode()) return
-    updateCanvasWorkspace((current) =>
-      WorkspaceDocumentCommands.bindHermesSession(current, windowId, sessionId),
-    )
-  }
   function navigateDir(windowId: string, dir: string) {
     updateCanvasWorkspace((current) =>
       WorkspaceDocumentCommands.navigateDir(current, windowId, dir),
@@ -1244,10 +1104,10 @@ export function createCanvasController(props: { session: WorkspaceSession }) {
     setLastAudioWindowId(windowId)
   }
   function closeWindow(windowId: string) {
-    return Effect.gen(function* () {
+    return Effect.sync(() => {
       if (readOnlyMode()) return
       const target = windowDefinitions().get(windowId)
-      if (!target || !(yield* HermesSessions.canClose(target.hermes))) return
+      if (!target) return
       const base = workspaceSnapshot()
       if (!base) return
       const result = WorkspaceDocumentCommands.closeTab(base, windowId)
@@ -1259,18 +1119,16 @@ export function createCanvasController(props: { session: WorkspaceSession }) {
         playbackSession.dispatch({ type: 'stop' })
       }
       if (lastAudioWindowId() === windowId) setLastAudioWindowId(null)
-      HermesSessions.discardDraft(removed?.hermes)
       canvasSelection.remove(new Set([windowId]))
     })
   }
   function closeWindowGroups(groupIds: ReadonlySet<string>) {
-    return Effect.gen(function* () {
+    return Effect.sync(() => {
       if (readOnlyMode()) return
       const targets = state()
         .windows.filter((window) => groupIds.has(groupIdForCanvasWindow(window)))
         .map(definitionFor)
       if (!targets.length) return
-      if (!(yield* confirmWorkspaceWindowsSequentially(targets, HermesSessions.canClose))) return
       const base = workspaceSnapshot()
       if (!base) return
       const result = WorkspaceDocumentCommands.closeGroups(base, groupIds)
@@ -1284,7 +1142,6 @@ export function createCanvasController(props: { session: WorkspaceSession }) {
         playbackSession.dispatch({ type: 'stop' })
       }
       setWorkspaceSnapshot(result.state)
-      for (const target of result.removed) HermesSessions.discardDraft(target.hermes)
       const audioWindowId = lastAudioWindowId()
       if (audioWindowId && removedIds.has(audioWindowId)) setLastAudioWindowId(null)
       canvasSelection.remove(removedIds)
@@ -1776,9 +1633,7 @@ export function createCanvasController(props: { session: WorkspaceSession }) {
       navigate: navigateDir,
       openViewer: openFromBrowser,
       openReader: openReaderFromBrowser,
-      openVirtual: (windowId, file, target) => {
-        if (isHermesOpenTarget(target)) openHermesFromBrowser(windowId, file, target)
-      },
+      openVirtual: () => {},
       addToTaskbar: (windowId, file) => {
         const current = state().windows.find((item) => item.id === windowId)
         if (current) addPinnedItem(file, definitionFor(current).source)
@@ -1791,13 +1646,6 @@ export function createCanvasController(props: { session: WorkspaceSession }) {
       newTabLabel: 'Open in new canvas tab',
     },
     viewer: { updateViewing, videoMetadata: sizeVideoWindow, audioActivate: handleAudioActivate },
-    hermes: {
-      sessionCreated: bindHermesSession,
-      titleChanged: (windowId, title) =>
-        updateCanvasWorkspace((current) =>
-          WorkspaceDocumentCommands.renameWindow(current, windowId, title),
-        ),
-    },
   }
   const registryCommands = {
     transition: (action: () => void) =>
@@ -1948,9 +1796,7 @@ export function createCanvasController(props: { session: WorkspaceSession }) {
       onCanvasContextMenu,
       screenToWorld,
       fileWindowPlacement,
-      addHermesWindow,
       openNoteComposer,
-      addBlankHermesWindow,
       selectWindow,
       selectCanvasTab,
       activateWindow,

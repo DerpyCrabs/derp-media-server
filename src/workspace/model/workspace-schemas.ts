@@ -48,7 +48,7 @@ export const workspaceDocumentSchema = Schema.Struct({
   windows: Schema.Array(
     Schema.Struct({
       id: Schema.String,
-      type: Schema.Literals(['browser', 'viewer', 'hermes']),
+      type: Schema.Literals(['browser', 'viewer']),
       title: Schema.String,
       iconName: Schema.optional(nullableString),
       iconPath: Schema.optional(nullableString),
@@ -86,14 +86,6 @@ export const workspaceDocumentSchema = Schema.Struct({
           zIndex: Schema.optional(Schema.Number),
           restoreBounds: Schema.optional(Schema.NullOr(bounds)),
           tiling: Schema.optional(Schema.NullOr(tiling)),
-        }),
-      ),
-      hermes: Schema.optional(
-        Schema.Struct({
-          sessionId: Schema.optional(Schema.String),
-          draftId: Schema.optional(Schema.String),
-          cwd: Schema.optional(nullableString),
-          readOnly: Schema.optional(Schema.Boolean),
         }),
       ),
     }),

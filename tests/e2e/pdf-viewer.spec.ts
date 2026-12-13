@@ -12,7 +12,7 @@ test.describe('PDF Viewer', () => {
     await expect(file).toBeVisible()
     expect(
       assets.some((url) =>
-        /\/(ViewerPane|HermesChatPane|PdfReader|PdfContent|BookReader|MarkdownDocument)-/.test(url),
+        /\/(ViewerPane|PdfReader|PdfContent|BookReader|MarkdownDocument)-/.test(url),
       ),
     ).toBe(false)
 

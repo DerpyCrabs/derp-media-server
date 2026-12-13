@@ -40,7 +40,7 @@ export function windowCommands(
       id: `window:${window.id}`,
       label: window.title || (window.type === 'browser' ? 'Files' : 'Untitled'),
       detail: [
-        window.initialState.viewing ?? window.initialState.dir ?? window.hermes?.cwd ?? '',
+        window.initialState.viewing ?? window.initialState.dir ?? '',
         window.layout?.minimized ? 'Minimized' : '',
         window.tabPinned ? 'Pinned tab' : '',
       ]

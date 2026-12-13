@@ -24,7 +24,6 @@ const environment: DesktopGroupEnvironment = {
         play: noop,
       },
       viewer: { updateViewing: noop },
-      hermes: { sessionCreated: noop, titleChanged: noop },
     },
   },
   windows: {

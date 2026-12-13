@@ -1,6 +1,5 @@
 import { view } from 'effectweb'
 import { memoView } from 'effectweb/advanced'
-import { HermesChatPane } from '@/features/hermes/LazyHermesChatPane'
 import { WorkspaceFileBrowser } from '@/workspace/shared/WorkspaceFileBrowser'
 import { ViewerPane } from '@/features/viewer'
 import { PaneSwitch } from './PaneSwitch'
@@ -61,23 +60,6 @@ export const ApplicationWindowContent = memoView(
                   : undefined
               }
               showListenOnly={!!props.actions.viewer.dismissListenOnly}
-            />
-          )}
-          hermes={() => (
-            <HermesChatPane
-              target={definition()?.hermes}
-              ownerId={definition()?.id}
-              title={definition()?.title}
-              contentVisible={props.visible}
-              active={active()}
-              onSessionCreated={(sessionId) => props.actions.hermes.sessionCreated(id(), sessionId)}
-              onBranchCreated={
-                props.actions.hermes.branchCreated
-                  ? (sessionId, title) =>
-                      props.actions.hermes.branchCreated?.(id(), sessionId, title)
-                  : undefined
-              }
-              onTitleChanged={(title) => props.actions.hermes.titleChanged(id(), title)}
             />
           )}
         />

@@ -357,8 +357,6 @@ export function floatingWindowMinimumSize(type: WindowDefinition['type']): Works
   switch (type) {
     case 'browser':
       return { width: 420, height: 300 }
-    case 'hermes':
-      return { width: 480, height: 320 }
     case 'viewer':
       return { width: 360, height: 260 }
   }

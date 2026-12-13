@@ -14,9 +14,9 @@ afterEach(() => {
 
 describe('file browser listing query', () => {
   test('uses the cache key nested under file invalidation', () => {
-    expect(fileBrowserListingQueryKey('Hermes Sessions')).toEqual([
+    expect(fileBrowserListingQueryKey('Virtual Root')).toEqual([
       'files',
-      'Hermes Sessions',
+      'Virtual Root',
       'file-browser',
     ])
   })
@@ -30,10 +30,10 @@ describe('file browser listing query', () => {
       })
     }) as typeof fetch
 
-    await Effect.runPromise(fetchFileBrowserListingEffect('Hermes Sessions/project/a b', 200))
+    await Effect.runPromise(fetchFileBrowserListingEffect('Virtual Root/project/a b', 200))
 
     expect(requested).toBe(
-      '/api/files?virtual_browser=true&dir=Hermes%20Sessions%2Fproject%2Fa%20b&offset=200',
+      '/api/files?virtual_browser=true&dir=Virtual%20Root%2Fproject%2Fa%20b&offset=200',
     )
   })
 
@@ -42,9 +42,9 @@ describe('file browser listing query', () => {
       nextFileBrowserListingPage({
         files: [],
         virtualDirectory: {
-          provider: 'hermes',
+          provider: 'virtual',
           kind: 'project',
-          path: 'Hermes Sessions/project/a',
+          path: 'Virtual Root/project/a',
           capabilities: [],
           offset: 0,
           pageSize: 200,

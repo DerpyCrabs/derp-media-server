@@ -45,7 +45,6 @@ export const BATCHES = [
       'workspace-registry',
       'workspace-file-open-target',
       'workspace-split-view',
-      'hermes-chat',
       'reader',
       'reader-notes',
       'office-documents',

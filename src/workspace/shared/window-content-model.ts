@@ -5,7 +5,7 @@ import { workspaceValueEquals } from '../model/workspace-equality'
 
 export type WindowContentDefinition = Pick<
   WindowDefinition,
-  'id' | 'type' | 'title' | 'source' | 'initialState' | 'hermes'
+  'id' | 'type' | 'title' | 'source' | 'initialState'
 >
 
 export type ApplicationWindowContentProps = Readonly<{
@@ -39,7 +39,6 @@ export function windowContentEquals(
     a?.id === b?.id &&
     a?.title === b?.title &&
     workspaceValueEquals(a?.source, b?.source) &&
-    workspaceValueEquals(a?.initialState, b?.initialState) &&
-    workspaceValueEquals(a?.hermes, b?.hermes)
+    workspaceValueEquals(a?.initialState, b?.initialState)
   )
 }

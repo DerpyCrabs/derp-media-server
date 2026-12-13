@@ -16,13 +16,11 @@ import {
 import { FileSearchButton } from '@/features/explorer/FileSearchPalette'
 import { openInReader } from '@/features/reader/reader-url'
 import { playbackItemFromFileItem, playbackPathMatches } from '@/features/playback'
-import { HermesChatDialog } from '@/features/hermes/HermesChatDialog'
 import { FloatingScrollActions } from '@/features/explorer/FloatingScrollActions'
 import { navigateToFolder } from '@/features/explorer/navigate-folder'
 import { applyPathMutationToUrl, playFile, viewFile } from '@/lib/browser/url-state-actions'
 import { fileSearchResultToFileItem, type FileSearchResult } from '@/lib/files/file-search'
 import { MediaType, type FileItem } from '@/lib/files/types'
-import { isHermesOpenTarget, type HermesOpenTarget } from '@/features/hermes/hermes-open-target'
 import { ThemeSwitcher } from './ThemeSwitcher'
 import {
   createMediaCenterPlaybackSync,
@@ -74,7 +72,6 @@ function browserPlayback(state: ReturnType<typeof playbackSource.model>) {
     playing: state.phase === 'playing',
   }
 }
-type HermesViewer = { file: FileItem; target: HermesOpenTarget } | null
 function createMediaBrowser(props: Props) {
   let listing: FileBrowserListingContext = { files: [], orderedFiles: [] }
   const owner = modelOwner({
@@ -83,10 +80,8 @@ function createMediaBrowser(props: Props) {
     playback: browserPlayback(playbackSource.model()),
     config: undefined as ServerConfig | undefined,
     settings: undefined as GlobalSettings | undefined,
-    hermesViewer: null as HermesViewer,
   })
   const actions = {
-    setHermesViewer: (hermesViewer: HermesViewer): void => owner.patch({ hermesViewer }),
     onListingChange: (next: FileBrowserListingContext): void => {
       listing = next
       syncPlayback()
@@ -153,7 +148,6 @@ export const MediaCenterFileBrowser = controllerView(
     const params = new URLSearchParams(model.history.search)
     const currentPath = params.get('dir') ?? ''
     const playingPath = params.get('playing')
-    const { setHermesViewer } = model.actions
     const iconContext = {
       customIcons: model.settings?.customIcons ?? {},
       knowledgeBases: model.settings?.knowledgeBases ?? [],
@@ -171,7 +165,6 @@ export const MediaCenterFileBrowser = controllerView(
         return
       }
       if (request.kind === 'virtual') {
-        if (isHermesOpenTarget(request.target)) setHermesViewer({ file, target: request.target })
         return
       }
       if (file.type !== MediaType.AUDIO && file.type !== MediaType.VIDEO) {
@@ -246,18 +239,7 @@ export const MediaCenterFileBrowser = controllerView(
         />
       ),
       onListingChange: model.actions.onListingChange,
-      children: (
-        <>
-          {model.hermesViewer ? (
-            <HermesChatDialog
-              file={model.hermesViewer.file}
-              target={model.hermesViewer.target}
-              onClose={() => setHermesViewer(null)}
-            />
-          ) : null}
-          <FloatingScrollActions playingPath={playingPath ?? ''} scrollScope={scrollScope} />
-        </>
-      ),
+      children: <FloatingScrollActions playingPath={playingPath ?? ''} scrollScope={scrollScope} />,
     }
     return <FileBrowser host={host} />
   }),

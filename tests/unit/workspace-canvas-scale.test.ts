@@ -156,7 +156,7 @@ describe('scaleSnappedWindowsBoundsForCanvasResize', () => {
   })
 
   test('mixed tab groups share minimums, including minimized windows', () => {
-    const windows: WindowDefinition[] = ['viewer', 'hermes', 'browser'].map((type, i) => ({
+    const windows: WindowDefinition[] = ['viewer', 'browser', 'viewer'].map((type, i) => ({
       id: String(i),
       type: type as WindowDefinition['type'],
       title: '',
@@ -171,9 +171,9 @@ describe('scaleSnappedWindowsBoundsForCanvasResize', () => {
       { width: 800, height: 1200 },
     )
     expect(next.map((w) => w.layout?.bounds)).toEqual([
-      { x: 10, y: 10, width: 480, height: 320 },
-      { x: 10, y: 10, width: 480, height: 320 },
       { x: 10, y: 10, width: 420, height: 300 },
+      { x: 10, y: 10, width: 420, height: 300 },
+      { x: 10, y: 10, width: 360, height: 260 },
     ])
     expect(next.every((w) => w.layout?.minimized)).toBe(true)
   })

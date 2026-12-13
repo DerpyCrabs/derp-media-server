@@ -19,11 +19,9 @@ import {
   type CanvasWindow,
 } from '@/workspace/canvas/model/infinite-canvas'
 import { getMediaTypeFromPath } from '@/lib/media/media-utils'
-import { isHermesOpenTarget } from '@/features/hermes/hermes-open-target'
 import FileText from '@effectweb/lucide/icons/file-text'
 import FolderOpen from '@effectweb/lucide/icons/folder-open'
 import Maximize2 from '@effectweb/lucide/icons/maximize-2'
-import MessageSquare from '@effectweb/lucide/icons/message-square'
 import PanelLeft from '@effectweb/lucide/icons/panel-left'
 import PanelsTopLeft from '@effectweb/lucide/icons/panels-top-left'
 import Volume2 from '@effectweb/lucide/icons/volume-2'
@@ -116,9 +114,7 @@ export const CanvasWorkspace = controllerView(
       onCanvasContextMenu,
       screenToWorld,
       fileWindowPlacement,
-      addHermesWindow,
       openNoteComposer,
-      addBlankHermesWindow,
       createDocumentFromComposer,
       session,
       registryCommands,
@@ -570,22 +566,9 @@ export const CanvasWorkspace = controllerView(
               fileWindowPlacement(
                 point,
                 state(),
-                data.virtualOpenTarget
-                  ? 'hermes'
-                  : data.isDirectory
-                    ? 'browser'
-                    : mediaWindowSizeKey(getMediaTypeFromPath(data.path)),
+                data.isDirectory ? 'browser' : mediaWindowSizeKey(getMediaTypeFromPath(data.path)),
               )
             setFileDropPreview(null)
-            if (data.virtualOpenTarget && isHermesOpenTarget(data.virtualOpenTarget)) {
-              addHermesWindow(
-                fileItemFromDrag(data.path, false),
-                data.virtualOpenTarget,
-                point,
-                placement.bounds,
-              )
-              return
-            }
             addFileWindow(fileItemFromDrag(data.path, data.isDirectory), point, {
               duplicate: true,
               worldBounds: placement.bounds,
@@ -596,9 +579,7 @@ export const CanvasWorkspace = controllerView(
             <div class='pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-8'>
               <div class='pointer-events-auto max-w-lg rounded-2xl border border-border bg-card/90 p-7 text-center shadow-xl backdrop-blur'>
                 <h1 class='text-lg font-semibold'>Build your knowledge canvas</h1>
-                <p class='mt-2 text-sm leading-6 text-muted-foreground'>
-                  Add documents, files, or AI chats.
-                </p>
+                <p class='mt-2 text-sm leading-6 text-muted-foreground'>Add documents or files.</p>
                 <div class='mt-5 flex flex-wrap justify-center gap-2'>
                   <Button
                     variant='default'
@@ -619,16 +600,6 @@ export const CanvasWorkspace = controllerView(
                     }}
                   >
                     Browse files
-                  </Button>
-                  <Button
-                    variant='outline'
-                    type='button'
-                    class='rounded-md border border-border px-3 py-2 text-sm hover:bg-muted'
-                    onClick={() => {
-                      addBlankHermesWindow()
-                    }}
-                  >
-                    Ask AI
                   </Button>
                 </div>
               </div>
@@ -801,16 +772,6 @@ export const CanvasWorkspace = controllerView(
                 >
                   <FolderOpen class='size-4' />
                   Open file browser
-                </MenuButton>
-                <MenuButton
-                  onClick={() => {
-                    const value = model.canvasMenu as CanvasContextMenuState
-                    addBlankHermesWindow({ x: value.worldX, y: value.worldY })
-                    overlayCommands.closeCanvasMenu()
-                  }}
-                >
-                  <MessageSquare class='size-4' />
-                  New AI chat
                 </MenuButton>
               </>
             ) : null}

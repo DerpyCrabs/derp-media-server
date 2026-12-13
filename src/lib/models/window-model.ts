@@ -57,7 +57,7 @@ export interface TilingPlacement {
 
 export interface WindowDefinition {
   id: string
-  type: 'browser' | 'viewer' | 'hermes'
+  type: 'browser' | 'viewer'
   title: string
   iconName?: string | null
   iconPath?: string | null
@@ -70,7 +70,6 @@ export interface WindowDefinition {
   tabPinned?: boolean
   layout?: WindowLayout
   fileOpenTargetWindowId?: string | null
-  hermes?: { sessionId?: string; draftId?: string; cwd?: string | null; readOnly?: boolean }
 }
 
 export type PinnedTaskbarItem = TaskbarPin

@@ -101,28 +101,6 @@ function updateViewing(
   }
 }
 
-function bindHermesSession(
-  state: PersistedWorkspaceState,
-  windowId: string,
-  sessionId: string,
-): PersistedWorkspaceState {
-  const target = state.windows.find((window) => window.id === windowId)
-  if (target?.type !== 'hermes') return state
-  return {
-    ...state,
-    windows: state.windows.map((window) =>
-      window.id === windowId
-        ? {
-            ...window,
-            title: window.title === 'New Hermes session' ? 'Hermes session' : window.title,
-            iconPath: `Hermes Sessions/session/${sessionId}`,
-            hermes: { ...window.hermes, sessionId, draftId: undefined },
-          }
-        : window,
-    ),
-  }
-}
-
 function renameWindow(
   state: PersistedWorkspaceState,
   windowId: string,
@@ -276,7 +254,6 @@ function rollbackSplitFraction(
 
 export const WorkspaceDocumentCommands = {
   activateTab,
-  bindHermesSession,
   closeGroups,
   closeTab,
   exitSplit: exitSplitViewState,
